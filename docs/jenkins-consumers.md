@@ -346,6 +346,13 @@ global registry setting must also be enabled. Test-result referrers and release
 attestations are only published when the target is published. Existing release
 policy checks still exclude `no_image` targets.
 
+The release candidate pipeline's `All targets` set includes the AGX and NX
+`debug-from-x86_64-flash-script-closure` packages. Their complete outputs are
+published to OCI with signed Nix build provenance. They skip image signing and
+hardware tests. The release archiver requires signed images and release policy
+attestations, so these closure packages are not included in the permanent release
+archives.
+
 In `ghaf-manual`, use `CUSTOM_CLOSURE_TARGET` for Orin flash closure packages.
 The target must end with `-closure`, for example
 `packages.x86_64-linux.nvidia-jetson-orin-nx-debug-from-x86_64-flash-qspi-closure`.
