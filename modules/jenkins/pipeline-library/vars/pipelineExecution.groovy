@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2022-2025 TII (SSRC) and the Ghaf contributors
+// SPDX-FileCopyrightText: 2022-2026 TII (SSRC) and the Ghaf contributors
 // SPDX-License-Identifier: Apache-2.0
 
 import groovy.json.JsonOutput
@@ -658,6 +658,7 @@ def create_pipeline(
                 }
 
                 def job = null
+                def result = [:]
                 try {
                   job = hwTestUtils.run_hw_test(
                     build_shortname,
@@ -674,7 +675,13 @@ def create_pipeline(
                       TEST_TAGS: "[${localTestRun.test_tags.collect { JsonOutput.toJson(it) }.join(',')}]".toString(),
                     ] : [:])
                   )
-                  persist_test_result(localTestRun, [job: job])
+                  result = [status: job.result ?: 'UNKNOWN', job: job]
+                  artifactSupport.with_controller_workspace(ghaf_checkout) {
+                    result += hwTestUtils.collect_hw_test_stages(job)
+                  }
+                  // Save diagnostics before copying Robot artifacts, including
+                  // jobs which failed before a test agent was allocated.
+                  persist_test_result(localTestRun, result)
                   artifactSupport.with_controller_workspace(ghaf_checkout) {
                     hwTestUtils.collect_hw_test_result(
                       localTestRun.id,
@@ -684,9 +691,8 @@ def create_pipeline(
                       job
                     )
                   }
-                  persist_test_result(localTestRun, [status: job.result ?: 'UNKNOWN', job: job])
                 } catch (Exception e) {
-                  def result = [status: 'ERROR', reason: e.message]
+                  result += [status: 'ERROR', reason: e.message]
                   if (job != null) result.job = job
                   persist_test_result(localTestRun, result)
                   artifactSupport.append_to_build_description("⛔ ${pipelineModel.html_escape(localTestRun.id)}")

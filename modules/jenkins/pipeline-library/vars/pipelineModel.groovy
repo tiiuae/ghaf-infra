@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2022-2025 TII (SSRC) and the Ghaf contributors
+// SPDX-FileCopyrightText: 2022-2026 TII (SSRC) and the Ghaf contributors
 // SPDX-License-Identifier: Apache-2.0
 
 import groovy.json.JsonOutput
@@ -448,6 +448,12 @@ def test_result_entry(Map testRun, Map result = [:]) {
   }
   if (result.get('job', null) instanceof Map) {
     entry.job = shallow_copy_map(result.job)
+  }
+  if (result.containsKey('stages')) {
+    entry.stages = result.stages
+  }
+  if (result.containsKey('stage_results_error')) {
+    entry.stage_results_error = result.stage_results_error
   }
 
   return entry

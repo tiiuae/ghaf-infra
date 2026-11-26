@@ -174,7 +174,7 @@ def ghaf_robot_test(String testname='relayboot', String testTags = null) {
 
         // Pass variables as environment variables to shell.
         // Ref: https://www.jenkins.io/doc/book/pipeline/jenkinsfile/#string-interpolation
-        sh '''
+        sh label: "Robot: ${testname}", script: '''
             nix run .#ghaf-robot -- \
             -v DEVICE:$DEVICE_NAME \
             -v DEVICE_TYPE:$DEVICE_TAG \
