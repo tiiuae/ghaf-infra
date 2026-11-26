@@ -25,6 +25,17 @@ jenkins:
         level: "SEVERE"
       name: "Debug"
 
+security:
+  scriptApproval:
+    approvedSignatures:
+    - "new groovy.util.XmlSlurper"
+    - "method groovy.util.XmlSlurper parseText java.lang.String"
+    - "method groovy.util.slurpersupport.GPathResult depthFirst"
+    - "method groovy.util.slurpersupport.GPathResult name"
+    - "method groovy.util.slurpersupport.GPathResult parent"
+    - "method groovy.util.slurpersupport.GPathResult text"
+    - "method groovy.util.slurpersupport.NodeChild attributes"
+
 unclassified:
   timestamper:
     allPipelines: true

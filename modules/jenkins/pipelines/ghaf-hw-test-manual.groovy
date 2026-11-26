@@ -168,7 +168,7 @@ def ghaf_robot_test(String tags) {
     try {
       // Pass variables as environment variables to shell.
       // Ref: https://www.jenkins.io/doc/book/pipeline/jenkinsfile/#string-interpolation
-      sh '''
+      sh label: "Robot: ${tags}", script: '''
         nix run .#ghaf-robot -- \
           -v DEVICE:$DEVICE_NAME \
           -v DEVICE_TYPE:$DEVICE_TAG \
