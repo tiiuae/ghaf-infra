@@ -75,6 +75,15 @@
     };
   };
 
+  testagent3-prod = {
+    module = ./testagent/prod3/configuration.nix;
+    system = "x86_64-linux";
+    machine = {
+      ip = "172.18.16.49";
+      publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDvppErUxD4bHkxUVTGL4ozQLNfDUC293Q0TGXr9Wd+R";
+    };
+  };
+
   testagent-release = {
     module = ./testagent/release/configuration.nix;
     system = "x86_64-linux";
