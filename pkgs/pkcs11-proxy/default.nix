@@ -8,7 +8,16 @@
   ...
 }:
 let
-  pythonEnv = pkgs.python3.withPackages (ps: [ ps.pykcs11 ]);
+  pythonEnv = pkgs.python3.withPackages (ps: [
+    (ps.pykcs11.overridePythonAttrs (_: {
+      version = "1.5.21";
+      src = pkgs.fetchPypi {
+        pname = "pykcs11";
+        version = "1.5.21";
+        hash = "sha256-WBpS7dKdMzpCC1tCLdoLiKFMXsf6iYtY62lpRFo+RVQ=";
+      };
+    }))
+  ]);
 in
 stdenv.mkDerivation {
   pname = "pkcs11-proxy";
