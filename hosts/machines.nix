@@ -80,6 +80,7 @@
     system = "x86_64-linux";
     machine = {
       ip = "172.18.16.49";
+      nebula_ip = "10.42.42.16";
       publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDvppErUxD4bHkxUVTGL4ozQLNfDUC293Q0TGXr9Wd+R";
     };
   };

@@ -18,6 +18,7 @@ keys:
   - &testagent-dev age1qjhxuh80tg2vq32kmwu2ne4vqvd8q2up7css30x0yefkrhq9jd0sxju3fa
   - &testagent-dbg age1acx0fjqngsc3vw9ft567f9cnz3v0akdy4ts447kntwhdana8yg6qud59k5
   - &testagent2-prod age1em5asquegsxym8zudytvd2p2r0hu7nhuuhw8k72x8ax9mej3xptq463aed
+  - &testagent3-prod age1954axvtu459n2hpuu3kef3e5vkm7qxw3wmp78ntn57c92kl4aysq369ynk
   - &testagent-release age1pkd7crz3c0axuy4nnesjjzmklmqptx9fq5v8ndjevfgr5lqg8cgskhfyt7
   - &hetzarm age1ppunea05ue028qezt9rvhp59dgcskkleetyjpqtxzea7vtp4ppfqh7ltuy
   - &hetzarm-dbg-1 age1nmtxrxazy6p8av6xm9jdtnx4n372fm8f5zw6amlzzxca2taa4vxq6wqgd2
@@ -76,6 +77,7 @@ creation_rules:
   - path_regex: hosts/testagent/prod3/secrets.yaml$
     key_groups:
     - age:
+      - *testagent3-prod
       - *jrautiola
       - *hrosten
   - path_regex: hosts/testagent/release/secrets.yaml$
@@ -255,6 +257,7 @@ creation_rules:
       - *testagent-dev
       - *testagent-dbg
       - *testagent2-prod
+      - *testagent3-prod
       - *testagent-prod
       - *testagent-release
       - *jrautiola
@@ -308,6 +311,7 @@ creation_rules:
       - *testagent-dbg
       - *testagent-prod
       - *testagent2-prod
+      - *testagent3-prod
       - *testagent-release
       - *nethsm-gateway
       - *nethsm-gateway-dev
