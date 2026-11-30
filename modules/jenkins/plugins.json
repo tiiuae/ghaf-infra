@@ -61,9 +61,9 @@
   },
   {
     "name": "bootstrap5-api",
-    "version": "5.3.8-1048.va_c299057e35c",
-    "url": "https://updates.jenkins.io/download/plugins/bootstrap5-api/5.3.8-1048.va_c299057e35c/bootstrap5-api.hpi",
-    "sha256": "1pwh8imdgyj2wcc7dlir9kpy18i7rd8x7vkbvx60qh6vrg7b89s0"
+    "version": "5.3.9-1156.va_4c7fef67c56",
+    "url": "https://updates.jenkins.io/download/plugins/bootstrap5-api/5.3.9-1156.va_4c7fef67c56/bootstrap5-api.hpi",
+    "sha256": "1cznhfq3iy2w07bj330w2c1k745p5pfcai6f1c4k5wkr81yiwnzd"
   },
   {
     "name": "bouncycastle-api",
@@ -127,15 +127,15 @@
   },
   {
     "name": "config-file-provider",
-    "version": "1013.v73c323e52b_1f",
-    "url": "https://updates.jenkins.io/download/plugins/config-file-provider/1013.v73c323e52b_1f/config-file-provider.hpi",
-    "sha256": "08c0h6haq0dg2iqj7xc3dxdgqlknrlb5rp14mxx2p6srh3gpv042"
+    "version": "1015.v4567853b_8df9",
+    "url": "https://updates.jenkins.io/download/plugins/config-file-provider/1015.v4567853b_8df9/config-file-provider.hpi",
+    "sha256": "0f3s1f2rsizgib83l7infal095ywviqnj4wc67a8l67i4ahjxb80"
   },
   {
     "name": "configuration-as-code",
-    "version": "2147.v8a_8d38668c72",
-    "url": "https://updates.jenkins.io/download/plugins/configuration-as-code/2147.v8a_8d38668c72/configuration-as-code.hpi",
-    "sha256": "1zv30a1kf8nl5cp5x439n97k5h7r2icaza8mcirl7q7fkkd1hhyq"
+    "version": "2151.va_012b_08f3cc4",
+    "url": "https://updates.jenkins.io/download/plugins/configuration-as-code/2151.va_012b_08f3cc4/configuration-as-code.hpi",
+    "sha256": "0fa97qnyafas9y2v4xz1wwz4j4hlhrhyrbqyvinklb7hgb3006w5"
   },
   {
     "name": "configuration-as-code-groovy",
@@ -151,9 +151,9 @@
   },
   {
     "name": "credentials",
-    "version": "1514.vb_01eb_014e7d4",
-    "url": "https://updates.jenkins.io/download/plugins/credentials/1514.vb_01eb_014e7d4/credentials.hpi",
-    "sha256": "0mvlk4k75f4h5d1scmi41kcmvdjzb3xpbsmsayxr5r3z21fs1q5n"
+    "version": "1521.v1e4763284417",
+    "url": "https://updates.jenkins.io/download/plugins/credentials/1521.v1e4763284417/credentials.hpi",
+    "sha256": "0in1q8mi66gkb4pngzcmsy6arimq2i4gaxk1ybv9vk5yb82nkvp6"
   },
   {
     "name": "credentials-binding",
@@ -163,15 +163,15 @@
   },
   {
     "name": "dark-theme",
-    "version": "652.vea_da_dfea_e769",
-    "url": "https://updates.jenkins.io/download/plugins/dark-theme/652.vea_da_dfea_e769/dark-theme.hpi",
-    "sha256": "0jcfwbj3qpfgfxhxw3g0xxns0i8la7fsdbhm4ffr73mn5b84rnxk"
+    "version": "718.ve3a_e9f46de71",
+    "url": "https://updates.jenkins.io/download/plugins/dark-theme/718.ve3a_e9f46de71/dark-theme.hpi",
+    "sha256": "0myjyabamasfl5gycdsidcvk40brbqgjxcwds8l4bj25s1ydbabz"
   },
   {
     "name": "display-url-api",
-    "version": "2.217.va_6b_de84cc74b_",
-    "url": "https://updates.jenkins.io/download/plugins/display-url-api/2.217.va_6b_de84cc74b_/display-url-api.hpi",
-    "sha256": "1jn03bkxr8i2bfj0gfn788x4jv0war40p42n8zgblldl73ksmvh7"
+    "version": "2.226.vff1391f4a_9c4",
+    "url": "https://updates.jenkins.io/download/plugins/display-url-api/2.226.vff1391f4a_9c4/display-url-api.hpi",
+    "sha256": "1f0fhrav0n24hg8bk4dp53ykfxxgrdwx9if4yhyywymcp1ngzsz9"
   },
   {
     "name": "durable-task",
@@ -307,9 +307,9 @@
   },
   {
     "name": "javadoc",
-    "version": "354.vee1a_660b_4990",
-    "url": "https://updates.jenkins.io/download/plugins/javadoc/354.vee1a_660b_4990/javadoc.hpi",
-    "sha256": "05dvpnn2587r0qwfngylwf33qb7s9nrwr1xqgv4jj99z85957h3d"
+    "version": "412.vfb_3b_0b_829063",
+    "url": "https://updates.jenkins.io/download/plugins/javadoc/412.vfb_3b_0b_829063/javadoc.hpi",
+    "sha256": "1rakphdbyzbrj7rbqql1ag4lwmsv0j44hhcxc3h71hbrfzwn1585"
   },
   {
     "name": "javax-activation-api",
@@ -391,9 +391,9 @@
   },
   {
     "name": "lockable-resources",
-    "version": "1601.vb_b_863eec56b_e",
-    "url": "https://updates.jenkins.io/download/plugins/lockable-resources/1601.vb_b_863eec56b_e/lockable-resources.hpi",
-    "sha256": "1cbggs4jgwwsymjj9zr6z14zv97da3jkyhk064isn304n33phjby"
+    "version": "1611.vd91dca_329d61",
+    "url": "https://updates.jenkins.io/download/plugins/lockable-resources/1611.vd91dca_329d61/lockable-resources.hpi",
+    "sha256": "055wsb2k85i0k5y2basyk03kdavxhr95mz1cczh3wkcphgs58cv8"
   },
   {
     "name": "mailer",
@@ -442,6 +442,12 @@
     "version": "2.20.1-199.v8ce76b_c93542",
     "url": "https://updates.jenkins.io/download/plugins/mina-sshd-api-core/2.20.1-199.v8ce76b_c93542/mina-sshd-api-core.hpi",
     "sha256": "0cpm86n3dvh3w914i27ax273sgp7xyyy3igndmm72dflq3ppjz5l"
+  },
+  {
+    "name": "nimbus-jose-jwt-api",
+    "version": "10.10-12.vd4e6d651b_7f7",
+    "url": "https://updates.jenkins.io/download/plugins/nimbus-jose-jwt-api/10.10-12.vd4e6d651b_7f7/nimbus-jose-jwt-api.hpi",
+    "sha256": "0x4xvyj6xms3w36ymdk0lyzjkrjp2xrhdgbdfyhq9n8114varb2g"
   },
   {
     "name": "node-iterator-api",
@@ -565,9 +571,9 @@
   },
   {
     "name": "prism-api",
-    "version": "1.30.0-741.v034eb_0b_0a_a_fa_",
-    "url": "https://updates.jenkins.io/download/plugins/prism-api/1.30.0-741.v034eb_0b_0a_a_fa_/prism-api.hpi",
-    "sha256": "0m43ivqihkvsssz91bc5mvv5m232kc56l2wcx7y6lr8gks0afyib"
+    "version": "1.30.0-830.v51e96b_cd8df4",
+    "url": "https://updates.jenkins.io/download/plugins/prism-api/1.30.0-830.v51e96b_cd8df4/prism-api.hpi",
+    "sha256": "0nlkp6kamg2ikgf3aabma16d0zgph8s091ywdxs9xvibr23z9fh0"
   },
   {
     "name": "promoted-builds",
@@ -607,9 +613,9 @@
   },
   {
     "name": "script-security",
-    "version": "1436.v1082791135e4",
-    "url": "https://updates.jenkins.io/download/plugins/script-security/1436.v1082791135e4/script-security.hpi",
-    "sha256": "0skg0ri3z0mra94rf8xdqxh58jmck932b4yi2rf6g5jp1hh2waf2"
+    "version": "1436.1438.v3dc5ef7d16f2",
+    "url": "https://updates.jenkins.io/download/plugins/script-security/1436.1438.v3dc5ef7d16f2/script-security.hpi",
+    "sha256": "0cqjx8pcmp0ldwq2x54vgay1n55lgcy8s02xdkcz81rb5xj3gy0n"
   },
   {
     "name": "scriptler",
@@ -673,9 +679,9 @@
   },
   {
     "name": "theme-manager",
-    "version": "368.v587224fde1f6",
-    "url": "https://updates.jenkins.io/download/plugins/theme-manager/368.v587224fde1f6/theme-manager.hpi",
-    "sha256": "0mczn7ni1w0gwn48475c8r7fhdvb42in5i3nz50yc0sb8sp20yh1"
+    "version": "369.v7cc1d6d0b_601",
+    "url": "https://updates.jenkins.io/download/plugins/theme-manager/369.v7cc1d6d0b_601/theme-manager.hpi",
+    "sha256": "0hvj51afjb5phgjd78fb9ms48yg5fzwv9s4w2q9kq7rl4gj9sir5"
   },
   {
     "name": "timestamper",
@@ -739,9 +745,9 @@
   },
   {
     "name": "workflow-cps",
-    "version": "4403.v471713a_cea_19",
-    "url": "https://updates.jenkins.io/download/plugins/workflow-cps/4403.v471713a_cea_19/workflow-cps.hpi",
-    "sha256": "09mmns5x29dl6ip7l4gn2s4c9ia0iy2ffi11li8riqmfxmmgkvjx"
+    "version": "4403.4405.va_b_cdb_b_d0b_89f",
+    "url": "https://updates.jenkins.io/download/plugins/workflow-cps/4403.4405.va_b_cdb_b_d0b_89f/workflow-cps.hpi",
+    "sha256": "0qgnbv3mfxg6rzc2f029y7lnppkzpvahipf0g8bg6j3g6phc0jl4"
   },
   {
     "name": "workflow-durable-task-step",
