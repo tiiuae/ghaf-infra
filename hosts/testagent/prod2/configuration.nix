@@ -111,6 +111,7 @@
           netvm_hostname = "ghaf-2094156436";
           serial_port = "/dev/ttyORINNX1";
           relay_number = 2;
+          recovery_relay_number = 1;
           device_ip_address = "172.18.16.44";
           socket_ip_address = "NONE";
           plug_type = "NONE";
