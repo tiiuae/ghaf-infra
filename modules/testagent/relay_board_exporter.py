@@ -23,31 +23,38 @@ app = FastAPI(title="KMTronic Relay Board Exporter")
 # ---------------------------------------------------------------------
 
 
-def load_relay_config(config_path: str) -> tuple[str, dict]:
-    """Load serial port and relay mappings from configuration file."""
+def load_relay_config(config_path: str) -> tuple[str, int, dict]:
+    """Load serial port, channel count and relay mappings from configuration file."""
     try:
         with open(config_path, "r", encoding="utf-8") as f:
             data = json.load(f)
 
         addresses = data.get("addresses", {})
         serial_port = addresses.get("relay_serial_port", "")
+        channels = addresses.get("relay_channels", 4)
+        if not isinstance(channels, int) or channels not in (4, 8):
+            raise ValueError("relay_channels must be 4 or 8")
 
         relay_map = {}
         for key, value in addresses.items():
             if isinstance(value, dict) and "relay_number" in value:
                 relay_map[str(value["relay_number"])] = f"relay-{key}"
 
-        return serial_port, relay_map
+        return serial_port, channels, relay_map
 
     except (FileNotFoundError, json.JSONDecodeError):
-        return "", {}
+        return "", 4, {}
 
 
-def read_relay_raw_state(serial_port: str) -> dict:
+def read_relay_raw_state(serial_port: str, channels: int = 4) -> dict:
     """Read relay states using kmtronic-status CLI."""
+    command = ["kmtronic-status", serial_port]
+    # Older CLI versions support four channels without the --channels option.
+    if channels != 4:
+        command.extend(["--channels", str(channels)])
     try:
         result = subprocess.run(
-            ["kmtronic-status", serial_port],
+            command,
             capture_output=True,
             text=True,
             check=True,
@@ -63,14 +70,19 @@ def read_relay_raw_state(serial_port: str) -> dict:
     return states
 
 
-def set_relay_state(serial_port: str, relay_num: str, state: str) -> None:
+def set_relay_state(
+    serial_port: str, relay_num: str, state: str, channels: int = 4
+) -> None:
     """Set relay state using kmtronic-control CLI."""
     state = state.upper()
     if state not in ("ON", "OFF"):
         raise ValueError("Invalid relay state")
 
+    command = ["kmtronic-control", serial_port, state, relay_num]
+    if channels != 4:
+        command.extend(["--channels", str(channels)])
     subprocess.run(
-        ["kmtronic-control", serial_port, state, relay_num],
+        command,
         check=True,
         capture_output=True,
         text=True,
@@ -94,14 +106,14 @@ def _resolve_relay(relay_name: str) -> str:
 def _do_set_relay(relay: str, state: str) -> None:
     """Shared relay switch logic for API and UI."""
     raw = _resolve_relay(relay)
-    set_relay_state(SERIAL_PORT, raw, state)
+    set_relay_state(SERIAL_PORT, raw, state, RELAY_CHANNELS)
 
 
 # ---------------------------------------------------------------------
 # Load config
 # ---------------------------------------------------------------------
 
-SERIAL_PORT, RELAY_MAP = load_relay_config(CONFIG_PATH)
+SERIAL_PORT, RELAY_CHANNELS, RELAY_MAP = load_relay_config(CONFIG_PATH)
 
 if not SERIAL_PORT or SERIAL_PORT in ("NONE", "null"):
     raise SystemExit(
@@ -116,7 +128,7 @@ if not SERIAL_PORT or SERIAL_PORT in ("NONE", "null"):
 @app.get("/metrics", response_class=PlainTextResponse)
 def metrics():
     """Expose relay states as Prometheus metrics."""
-    states = read_relay_raw_state(SERIAL_PORT)
+    states = read_relay_raw_state(SERIAL_PORT, RELAY_CHANNELS)
 
     lines = [
         "# HELP relay_status Relay ON/OFF status",
@@ -146,7 +158,7 @@ def metrics():
 @app.get("/api/get_all")
 def api_get_all():
     """Return all relay states."""
-    states = read_relay_raw_state(SERIAL_PORT)
+    states = read_relay_raw_state(SERIAL_PORT, RELAY_CHANNELS)
     return {RELAY_MAP.get(raw, f"relay-{raw}"): state for raw, state in states.items()}
 
 
@@ -154,7 +166,7 @@ def api_get_all():
 def api_get_state(relay: str):
     """Return state of a single relay."""
     raw = _resolve_relay(relay)
-    states = read_relay_raw_state(SERIAL_PORT)
+    states = read_relay_raw_state(SERIAL_PORT, RELAY_CHANNELS)
     return {"relay": relay, "state": states.get(raw, "OFF")}
 
 
@@ -212,7 +224,7 @@ def render_ui(relays):
 @app.get("/relay-ui", response_class=HTMLResponse)
 def relay_ui():
     """Render relay control UI."""
-    states = read_relay_raw_state(SERIAL_PORT)
+    states = read_relay_raw_state(SERIAL_PORT, RELAY_CHANNELS)
     relays = [
         {"name": RELAY_MAP.get(raw, f"relay-{raw}"), "state": state}
         for raw, state in states.items()
