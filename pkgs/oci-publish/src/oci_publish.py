@@ -341,6 +341,8 @@ def publish_target(args: argparse.Namespace) -> int:
         "org.opencontainers.image.revision": source.get("revision", ""),
         SOURCE_REF_ANNOTATION: manifest["source"]["flake_ref"],
         TARGET_ANNOTATION: target,
+        "org.ghaf.builder.id": os.environ.get("JENKINS_URL", ""),
+        "org.ghaf.build.url": os.environ.get("BUILD_URL", ""),
     }
     files = []
     media_types = {}
