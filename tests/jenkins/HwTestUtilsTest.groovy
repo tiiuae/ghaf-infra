@@ -12,6 +12,14 @@ def agx64Target = 'nvidia-jetson-orin-agx64-debug'
 assert hwTestUtils.extra_tag_suffix(agx64Target, 'orin-agx-64') == 'NOTsecboot-only'
 assert hwTestUtils.extra_tag_suffix(agx64Target, 'agx-64-sec-boot') == 'NOTexcl-secboot'
 
+[
+  [target: 'nvidia-jetson-orin-agx-debug', base: 'orin-agx', secure: 'agx-sec-boot'],
+  [target: 'nvidia-jetson-orin-nx-debug', base: 'orin-nx', secure: 'nx-sec-boot'],
+].each { device ->
+  assert hwTestUtils.extra_tag_suffix(device.target, device.base) == 'NOTsecboot-only'
+  assert hwTestUtils.extra_tag_suffix(device.target, device.secure) == 'NOTexcl-secboot'
+}
+
 def inNode = false
 def env = [BUILD_URL: 'https://ci.example.invalid/job/build/1/', JOB_NAME: 'build', BUILD_ID: '1']
 hwTestUtils.binding = new Binding([

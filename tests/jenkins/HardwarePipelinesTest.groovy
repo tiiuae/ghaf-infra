@@ -4,6 +4,7 @@
 def repoRoot = new File(getClass().protectionDomain.codeSource.location.toURI()).parentFile.parentFile.parentFile
 def classLoader = new GroovyClassLoader()
 classLoader.parseClass('@interface Library { String[] value() }')
+classLoader.parseClass('@interface NonCPS {}')
 def manual = new GroovyShell(classLoader, new Binding([
   booleanParam: { Map args -> args },
   string: { Map args -> args },
@@ -29,6 +30,43 @@ def agentChoices = [devices: ['lenovo-x1', 'orin-nx'], hosts: ['dev', 'prod', 'r
 def emptyParameters = manual.pipelineParameters(false, [:], [devices: [], hosts: []])
 assert emptyParameters.find { it.name == 'DEVICE_TAG' }.choices == ['']
 assert emptyParameters.find { it.name == 'TESTAGENT_HOST' }.choices == ['']
+
+def pipelineModel = new GroovyShell().parse(
+  new File(repoRoot, 'modules/jenkins/pipeline-library/vars/pipelineModel.groovy')
+)
+[
+  [target: 'nvidia-jetson-orin-agx-debug', tag: 'agx-sec-boot', name: 'AGX-Secure-Boot'],
+  [target: 'nvidia-jetson-orin-nx-debug', tag: 'nx-sec-boot', name: 'NX-Secure-Boot'],
+].each { device ->
+  def selectedLabel
+  def selectedEnv = [:]
+  manual.binding = new Binding([
+    env: selectedEnv,
+    params: [TEST_TARGET: device.target, DEVICE_TAG: device.tag, SECUREBOOT: true, TESTAGENT_HOST: 'prod'],
+    pipelineModel: pipelineModel,
+    hwTestUtils: [derive_target_name: { img, oci -> null }],
+    nodesByLabel: { Map args -> selectedLabel = args.label; ['test-node'] },
+    echo: { message -> },
+    error: { message -> throw new IllegalArgumentException(message) },
+  ])
+  assert manual.init() == "prod-${device.tag}"
+  assert selectedLabel == "prod-${device.tag}"
+  assert selectedEnv.DEVICE_NAME == device.name
+  assert selectedEnv.DEVICE_TAG == device.tag
+}
+
+def automated = new GroovyShell(classLoader).parse(
+  new File(repoRoot, 'modules/jenkins/pipelines/ghaf-hw-test.groovy')
+)
+['agx-sec-boot': 'orin-agx', 'nx-sec-boot': 'orin-nx'].each { tag, base ->
+  def testEnv = [DEVICE_TAG: tag, DEVICE_NAME: 'test-device', EXTRATAG: 'NOTexcl-secboot']
+  automated.binding = new Binding([
+    env: testEnv,
+    dir: { String path, Closure body -> },
+  ])
+  automated.ghaf_robot_test('relayboot')
+  assert testEnv.INCLUDE_TEST_TAGS == "${base}ANDrelaybootNOTexcl-secboot"
+}
 
 def inNode = false
 def onlineNodes = []
