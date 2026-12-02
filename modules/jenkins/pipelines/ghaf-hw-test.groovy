@@ -148,6 +148,10 @@ def ghaf_robot_test(String testname='relayboot', String testTags = null) {
         bootTag = 'darter-pro'
     } else if (bootTag == 'agx-64-sec-boot') {
         bootTag = 'orin-agx-64'
+    } else if (bootTag == 'agx-sec-boot') {
+        bootTag = 'orin-agx'
+    } else if (bootTag == 'nx-sec-boot') {
+        bootTag = 'orin-nx'
     }
     env.INCLUDE_TEST_TAGS = "${bootTag}AND${testname}${env.EXTRATAG}"
   }

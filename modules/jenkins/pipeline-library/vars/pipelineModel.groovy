@@ -63,6 +63,12 @@ private def device_catalog() {
       name: 'OrinAGX1',
       target_substrings: ['nvidia-jetson-orin-agx'],
     ],
+    'agx-sec-boot': [
+      name: 'AGX-Secure-Boot',
+    ],
+    'nx-sec-boot': [
+      name: 'NX-Secure-Boot',
+    ],
     'orin-nx': [
       name: 'OrinNX1',
       target_substrings: ['nvidia-jetson-orin-nx'],
@@ -107,6 +113,10 @@ private def display_device_tag(Map testRun) {
       return 'darter-pro'
     } else if (explicitTag == 'agx-64-sec-boot') {
       return 'orin-agx-64'
+    } else if (explicitTag == 'agx-sec-boot') {
+      return 'orin-agx'
+    } else if (explicitTag == 'nx-sec-boot') {
+      return 'orin-nx'
     }
     return explicitTag
   }
@@ -127,6 +137,10 @@ private def display_device_tag(Map testRun) {
     return 'darter-pro'
   } else if (inferredTag == 'agx-64-sec-boot') {
     return 'orin-agx-64'
+  } else if (inferredTag == 'agx-sec-boot') {
+    return 'orin-agx'
+  } else if (inferredTag == 'nx-sec-boot') {
+    return 'orin-nx'
   }
   return inferredTag
 }
@@ -234,6 +248,14 @@ private def inferred_device_info(String targetName, boolean secureboot) {
     return info_for_device_tag('agx-64-sec-boot')
   }
 
+  if (normalizedTarget.contains('nvidia-jetson-orin-agx') && secureboot) {
+    return info_for_device_tag('agx-sec-boot')
+  }
+
+  if (normalizedTarget.contains('nvidia-jetson-orin-nx') && secureboot) {
+    return info_for_device_tag('nx-sec-boot')
+  }
+
   return device_catalog().findResult { String deviceTag, Map device ->
     def targetSubstrings = device.target_substrings
     if (targetSubstrings instanceof List && targetSubstrings.any { normalizedTarget.contains(it as String) }) {
@@ -261,14 +283,18 @@ def device_info(String targetName, boolean secureboot, String explicitDeviceTag 
     if (
       (explicitTag == 'lenovo-x1' && inferredInfo.tag == 'x1-sec-boot') ||
       (explicitTag == 'darter-pro' && inferredInfo.tag == 'darter-sec-boot') ||
-      (explicitTag == 'orin-agx-64' && inferredInfo.tag == 'agx-64-sec-boot')
+      (explicitTag == 'orin-agx-64' && inferredInfo.tag == 'agx-64-sec-boot') ||
+      (explicitTag == 'orin-agx' && inferredInfo.tag == 'agx-sec-boot') ||
+      (explicitTag == 'orin-nx' && inferredInfo.tag == 'nx-sec-boot')
     ) {
       return inferredInfo
     }
     if (
       (explicitTag == 'x1-sec-boot' && inferredInfo.tag == 'lenovo-x1') ||
       (explicitTag == 'darter-sec-boot' && inferredInfo.tag == 'darter-pro') ||
-      (explicitTag == 'agx-64-sec-boot' && inferredInfo.tag == 'orin-agx-64')
+      (explicitTag == 'agx-64-sec-boot' && inferredInfo.tag == 'orin-agx-64') ||
+      (explicitTag == 'agx-sec-boot' && inferredInfo.tag == 'orin-agx') ||
+      (explicitTag == 'nx-sec-boot' && inferredInfo.tag == 'orin-nx')
     ) {
       return explicitInfo
     }

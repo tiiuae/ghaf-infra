@@ -249,6 +249,10 @@ pipeline {
                 env.DEVICE_BOOT_TAG = 'darter-pro'
               } else if (env.DEVICE_TAG == 'agx-64-sec-boot'){
                 env.DEVICE_BOOT_TAG = 'orin-agx-64'
+              } else if (env.DEVICE_TAG == 'agx-sec-boot'){
+                env.DEVICE_BOOT_TAG = 'orin-agx'
+              } else if (env.DEVICE_TAG == 'nx-sec-boot'){
+                env.DEVICE_BOOT_TAG = 'orin-nx'
               } else {
                  env.DEVICE_BOOT_TAG = env.DEVICE_TAG
               }

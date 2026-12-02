@@ -70,6 +70,40 @@ assert pipelineModel.device_info(sampleAgx64Target, true, 'orin-agx-64') ==
 assert pipelineModel.device_info(sampleAgx64Target, false, 'agx-64-sec-boot') ==
   [name: 'OrinAGX64', tag: 'agx-64-sec-boot']
 
+[
+  [
+    target: 'nvidia-jetson-orin-agx-debug', base: 'orin-agx', secure: 'agx-sec-boot',
+    name: 'OrinAGX1', secureName: 'AGX-Secure-Boot',
+  ],
+  [
+    target: 'nvidia-jetson-orin-nx-debug', base: 'orin-nx', secure: 'nx-sec-boot',
+    name: 'OrinNX1', secureName: 'NX-Secure-Boot',
+  ],
+].each { device ->
+  [device.target, "packages.x86_64-linux.${device.target}-from-x86_64"].each { target ->
+    assert pipelineModel.device_info(target, false) == [name: device.name, tag: device.base]
+    assert pipelineModel.device_info(target, true) == [name: device.secureName, tag: device.secure]
+    assert pipelineModel.device_info(target, true, device.base) == [name: device.secureName, tag: device.secure]
+    assert pipelineModel.device_info(target, false, device.secure) == [name: device.secureName, tag: device.secure]
+    assert pipelineModel.device_info(target, true, 'agx-64-sec-boot') == null
+    def defaultBuild = pipelineModel.normalize_build_config([
+      target: target.toString(), testset: '_relayboot_', secureboot_available: true, uefisign: true,
+    ], true, 'prod', 'prod')
+    assert defaultBuild.test_runs*.secureboot == [false]
+    def build = pipelineModel.normalize_build_config([
+      target: target.toString(), testset: '_relayboot_', test_secboot: true, secureboot_available: true, uefisign: true,
+    ], true, 'prod', 'prod')
+    assert build.test_runs*.secureboot == [false, true]
+    assert build.test_runs*.stage_name == [
+      "${device.base} / relayboot / no-secureboot", "${device.base} / relayboot / secureboot",
+    ]
+  }
+  assert pipelineModel.device_info(null, false, device.secure) == [name: device.secureName, tag: device.secure]
+  assert pipelineModel.device_info(sampleAgx64Target, true, device.secure) == null
+}
+assert pipelineModel.device_info('nvidia-jetson-orin-agx-debug', true, 'nx-sec-boot') == null
+assert pipelineModel.device_info('nvidia-jetson-orin-nx-debug', true, 'agx-sec-boot') == null
+
 def normalizedLegacyBuild = pipelineModel.normalize_build_config([
   target: sampleTestTarget,
   testset: sampleTestset,
