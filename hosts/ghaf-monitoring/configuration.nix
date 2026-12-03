@@ -577,6 +577,7 @@ in
                 testagent-dev
                 testagent-prod
                 testagent2-prod
+                testagent3-prod
                 testagent-release
                 nethsm-gateway
                 ;
@@ -596,6 +597,7 @@ in
             [
               "testagent-dev"
               "testagent2-prod"
+              "testagent3-prod"
               "testagent-release"
             ];
       }

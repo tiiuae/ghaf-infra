@@ -108,6 +108,7 @@
           "testagent-dev"
           "testagent-dbg"
           "testagent2-prod"
+          "testagent3-prod"
           "testagent-prod"
           "testagent-release"
           "uae-testagent-prod"

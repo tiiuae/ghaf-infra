@@ -65,6 +65,7 @@ in
     agents = {
       testagent-dev.enable = true;
       testagent2-prod.enable = true;
+      testagent3-prod.enable = true;
       testagent-prod.enable = true;
       testagent-release.enable = true;
       uae-testagent-prod.enable = true;
