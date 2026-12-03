@@ -98,9 +98,10 @@ pkgs.testers.runNixOSTest {
     machine.wait_for_unit("multi-user.target")
     machine.succeed("cp -r ${repository} /repo; chmod -R u+w /repo")
     state = "/var/lib/scheduled-deployment"
+    metrics_file = "/run/ghaf-deployment-metrics/scheduled.prom"
 
     def result():
-        metrics = machine.succeed("cat /run/ghaf-deployment-metrics/scheduled.prom")
+        metrics = machine.succeed(f"cat {metrics_file}")
         return re.findall(r'result="(\w+)",reason="(\w+)",target="(\w*)"', metrics)[0]
 
     def run():
@@ -166,7 +167,9 @@ pkgs.testers.runNixOSTest {
         machine.wait_for_shutdown()
         machine.start()
         machine.wait_for_unit("multi-user.target")
-        machine.wait_until_succeeds(f"test ! -e {state}/pending")
+        # The verifier removes pending before publishing the metrics.
+        machine.wait_for_file(metrics_file)
+        machine.succeed(f"test ! -e {state}/pending")
         assert result() == ("deployed", "reboot_verified", "${revisions.reboot}")
         assert revision() == "${revisions.reboot}"
         machine.succeed("test ! -e /var/lib/drained")
