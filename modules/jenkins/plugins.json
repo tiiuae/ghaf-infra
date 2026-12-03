@@ -67,9 +67,9 @@
   },
   {
     "name": "bouncycastle-api",
-    "version": "2.30.1.86.2-310.v4655f6742752",
-    "url": "https://updates.jenkins.io/download/plugins/bouncycastle-api/2.30.1.86.2-310.v4655f6742752/bouncycastle-api.hpi",
-    "sha256": "0n2sa4v3dapcfa77hpalb59mvkns0xgriqx1qllqz6jzb3qmrk2p"
+    "version": "2.30.1.87-312.v7904f076cdfd",
+    "url": "https://updates.jenkins.io/download/plugins/bouncycastle-api/2.30.1.87-312.v7904f076cdfd/bouncycastle-api.hpi",
+    "sha256": "0j6ndrwa6w9h350jga3c0968ry16r063mki5m75701ijjfam5aab"
   },
   {
     "name": "branch-api",
@@ -103,9 +103,9 @@
   },
   {
     "name": "commons-compress-api",
-    "version": "1.28.0-99.v1d5fc7f025cd",
-    "url": "https://updates.jenkins.io/download/plugins/commons-compress-api/1.28.0-99.v1d5fc7f025cd/commons-compress-api.hpi",
-    "sha256": "0ky047y1wd9sy96q2qflz562mar3igaswi8fgq1j2wvvwj82pg70"
+    "version": "1.28.0-100.v784338f94806",
+    "url": "https://updates.jenkins.io/download/plugins/commons-compress-api/1.28.0-100.v784338f94806/commons-compress-api.hpi",
+    "sha256": "05qgcrhwyc7cv7m3wffhlgbsqaf9hb0rkf3m3z6gjf40xizl828h"
   },
   {
     "name": "commons-lang3-api",
@@ -133,9 +133,9 @@
   },
   {
     "name": "configuration-as-code",
-    "version": "2151.va_012b_08f3cc4",
-    "url": "https://updates.jenkins.io/download/plugins/configuration-as-code/2151.va_012b_08f3cc4/configuration-as-code.hpi",
-    "sha256": "0fa97qnyafas9y2v4xz1wwz4j4hlhrhyrbqyvinklb7hgb3006w5"
+    "version": "2153.v419360f1db_66",
+    "url": "https://updates.jenkins.io/download/plugins/configuration-as-code/2153.v419360f1db_66/configuration-as-code.hpi",
+    "sha256": "0xgmz6qvja9zlzzbpj88ddg4061l45k63s7202xsbfd5iblq7i03"
   },
   {
     "name": "configuration-as-code-groovy",
@@ -163,9 +163,9 @@
   },
   {
     "name": "dark-theme",
-    "version": "718.ve3a_e9f46de71",
-    "url": "https://updates.jenkins.io/download/plugins/dark-theme/718.ve3a_e9f46de71/dark-theme.hpi",
-    "sha256": "0myjyabamasfl5gycdsidcvk40brbqgjxcwds8l4bj25s1ydbabz"
+    "version": "719.v705d3d907c71",
+    "url": "https://updates.jenkins.io/download/plugins/dark-theme/719.v705d3d907c71/dark-theme.hpi",
+    "sha256": "0w6jn7s3xcy6776kxkrx8jdal5ypv7r3rxp92niyjsaw4zsm00jz"
   },
   {
     "name": "display-url-api",
@@ -391,9 +391,9 @@
   },
   {
     "name": "lockable-resources",
-    "version": "1611.vd91dca_329d61",
-    "url": "https://updates.jenkins.io/download/plugins/lockable-resources/1611.vd91dca_329d61/lockable-resources.hpi",
-    "sha256": "055wsb2k85i0k5y2basyk03kdavxhr95mz1cczh3wkcphgs58cv8"
+    "version": "1615.vda_dd7556473b_",
+    "url": "https://updates.jenkins.io/download/plugins/lockable-resources/1615.vda_dd7556473b_/lockable-resources.hpi",
+    "sha256": "0bmyp0s6pdb6g6hy8fdrvara6kg4wxhrjjjrr371n2bbym1vvzw7"
   },
   {
     "name": "mailer",
@@ -445,9 +445,9 @@
   },
   {
     "name": "nimbus-jose-jwt-api",
-    "version": "10.10-12.vd4e6d651b_7f7",
-    "url": "https://updates.jenkins.io/download/plugins/nimbus-jose-jwt-api/10.10-12.vd4e6d651b_7f7/nimbus-jose-jwt-api.hpi",
-    "sha256": "0x4xvyj6xms3w36ymdk0lyzjkrjp2xrhdgbdfyhq9n8114varb2g"
+    "version": "10.11-15.v24b_c5b_fddeb_d",
+    "url": "https://updates.jenkins.io/download/plugins/nimbus-jose-jwt-api/10.11-15.v24b_c5b_fddeb_d/nimbus-jose-jwt-api.hpi",
+    "sha256": "1vk2bfnf8q6pw1j6ap03z9b0zrr0bnsxkmbps3q7n196g40kbmpr"
   },
   {
     "name": "node-iterator-api",
@@ -685,9 +685,9 @@
   },
   {
     "name": "timestamper",
-    "version": "1.30",
-    "url": "https://updates.jenkins.io/download/plugins/timestamper/1.30/timestamper.hpi",
-    "sha256": "02wqmy793af2j75h5d90vj33kyzjgv1mpqf7dfr0d7qngag5imml"
+    "version": "1.31",
+    "url": "https://updates.jenkins.io/download/plugins/timestamper/1.31/timestamper.hpi",
+    "sha256": "0mgqqsjqwlzdkbfl8ancn55x4sklgl02af21b47pb39b3559aiq8"
   },
   {
     "name": "token-macro",
