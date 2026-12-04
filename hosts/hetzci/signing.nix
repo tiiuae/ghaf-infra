@@ -10,9 +10,21 @@
 let
   yubi-uefi-pki = inputs.ghaf-infra-pki.packages.${pkgs.stdenv.hostPlatform.system}.yubi-uefi-pki;
   slsa-pki = inputs.ghaf-infra-pki.packages.${pkgs.stdenv.hostPlatform.system}.slsa-pki;
+  otaCert = "nethsm-uae-mca/GhafInfraSignOta-${config.services.ghaf-jenkins.envType}.pem";
 in
 {
   config = lib.mkIf config.services.ghaf-jenkins.signing.enable {
+    assertions = [
+      {
+        assertion = builtins.pathExists (slsa-pki.src + "/${otaCert}");
+        message = "ghaf-infra-pki must provide ${otaCert} for UAE-only signing";
+      }
+    ]
+    ++ lib.optional (config.services.ghaf-jenkins.envType == "release") {
+      assertion = builtins.pathExists (slsa-pki.src + "/nethsm-uae-mca/GhafInfraSignReleasePolicy.pem");
+      message = "ghaf-infra-pki must provide nethsm-uae-mca/GhafInfraSignReleasePolicy.pem for UAE-only signing";
+    };
+
     sops.secrets = {
       tls-pks-file = {
         owner = "jenkins";
@@ -34,15 +46,11 @@ in
           pk = "${yubi-uefi-pki}/share/ghaf-infra-pki/uefi/PK.pem";
           kek = "${yubi-uefi-pki}/share/ghaf-infra-pki/uefi/KEK.pem";
         };
-        ota = "${slsa-pki}/share/ghaf-infra-pki/slsa/nethsm-tampere-mca/GhafInfraSignOta-${config.services.ghaf-jenkins.envType}.pem";
+        ota = "${slsa-pki}/share/ghaf-infra-pki/slsa/${otaCert}";
       };
       proxy = {
         enable = true;
         endpoints = [
-          {
-            name = "tampere";
-            socket = "tls://nethsm-gateway.sumu.vedenemo.dev:2345";
-          }
           {
             name = "uae";
             socket = "tls://uae-nethsm-gateway.sumu.vedenemo.dev:2345";
