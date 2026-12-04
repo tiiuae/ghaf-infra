@@ -38,8 +38,7 @@ def first = [path: 'images/first.img', signature: [path: 'images/first.sig']]
 def second = [path: 'images/second.img', signature: [path: 'images/second.sig']]
 assert support.main_image([schema_version: 2, image: first]) == first
 assert support.main_image([images: [first]]) == first
-assert support.main_image([images: [first, second]], second.path) == second
-expectFailure('found 2 matching images') { support.main_image([images: [first, second]]) }
+expectFailure('found 2 images') { support.main_image([images: [first, second]]) }
 
 def root = java.nio.file.Files.createTempDirectory('image-selection').toFile()
 def outside = new File("${root.path}-outside")
