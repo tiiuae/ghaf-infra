@@ -135,6 +135,27 @@ Names must be unique. Hardware-test triggers, result collection, nightly
 poweroff, and release publishing follow the configured names of `ghaf-hw-test`,
 `ghaf-hw-test-manual`, and `ghaf-release-candidate` respectively.
 
+Each completed hardware job gets a `test-results/<test-path-key>/result.json`
+in the parent build's artifacts, also included in the OCI test-results archive.
+Its optional `stages` list records Graph View statuses (`success`, `failure`,
+`unstable`, `skipped`, `aborted`), stage IDs, parent IDs, start times and durations
+in milliseconds, plus recorded errors and warnings. The overall `status` remains
+the downstream job result. A `reason` summarizes the first stage with an error
+and a status of `failure`, `aborted`, or `unstable`, including failures before
+Robot starts. These fields are also included in the target's aggregate
+`test-results.json`.
+
+The collector uses controller-local read-only Jenkins API access as
+`pipeline-diagnostics`. It exports error messages with credential-pattern
+redaction. For failed Robot invocations, the error uses the first nonempty failed
+test status message or falls back to a failed suite status message. The error's
+`output_xml` points to the archived XML relative to the hardware job's artifact
+root. The XML is also copied into the parent result directory. When a Robot
+message is unavailable, the error keeps the Jenkins exception message. Console
+output stays in Jenkins. If collection is unavailable or incomplete,
+`stage_results_error` records that gap and any collected stages are retained.
+Existing artifacts without stage information remain valid.
+
 Bundled hardware-test jobs accept `parameterDefaults` for `CI_TEST_REPO_URL`,
 `CI_TEST_REPO_BRANCH`, `DEVICE_TAG`, and `TESTAGENT_HOST`. For example, reuse the
 manual pipeline under a consumer's job name without copying it:

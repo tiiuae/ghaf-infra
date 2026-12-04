@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2022-2025 TII (SSRC) and the Ghaf contributors
+# SPDX-FileCopyrightText: 2022-2026 TII (SSRC) and the Ghaf contributors
 # SPDX-License-Identifier: Apache-2.0
 { self, inputs }:
 {
@@ -568,6 +568,10 @@ in
       cfg.verificationTools.policy-checker
     ]
     ++ lib.optionals cfg.signing.enable signingPackages;
+    services.ghaf-jenkins.auth.groups.pipeline-diagnostics = lib.mkIf cfg.auth.enable [
+      "Overall/Read"
+      "Job/Read"
+    ];
     services.jenkins = {
       enable = true;
       listenAddress = "localhost";
