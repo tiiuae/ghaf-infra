@@ -30,6 +30,16 @@ def emptyParameters = manual.pipelineParameters(false, [:], [devices: [], hosts:
 assert emptyParameters.find { it.name == 'DEVICE_TAG' }.choices == ['']
 assert emptyParameters.find { it.name == 'TESTAGENT_HOST' }.choices == ['']
 
+manual.binding.setVariable('env', [:])
+manual.binding.setVariable('params', [IMG_URL: 'https://example.com/image.img', DEVICE_TAG: 'lenovo-x1'])
+manual.binding.setVariable('error', { String message -> throw new IllegalStateException(message) })
+try {
+  manual.init()
+  assert false : 'A legacy image request must fail during initialization'
+} catch (IllegalStateException e) {
+  assert e.message.contains('Provide OCI_IMAGE_REF')
+}
+
 def inNode = false
 def onlineNodes = []
 def builds = []

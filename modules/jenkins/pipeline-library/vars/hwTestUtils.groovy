@@ -8,24 +8,6 @@ private def get_test_conf_property(String file_path, String device, String prope
   return property_data
 }
 
-@NonCPS
-// Why NonCPS? Jenkins CPS does not handle regex matchers reliably.
-// See: https://stackoverflow.com/a/48465528
-def derive_target_name(String imgUrl, String ociTarget) {
-  def normalizedTarget = ociTarget?.trim()
-  if (normalizedTarget) {
-    return normalizedTarget
-  }
-  if (!imgUrl) {
-    return null
-  }
-  def match = imgUrl =~ /commit_[0-9a-f]{5,40}\/([^\/]+)/
-  if (match) {
-    return match.group(1)
-  }
-  return null
-}
-
 def extra_tag_suffix(String target, String deviceTag) {
   def filters = []
   if (target.contains("lenovo-x1") || target.contains("darp11-b")) {
@@ -120,21 +102,6 @@ def assert_flash_target_unmounted(String dev) {
     echo "Resolved target: \$(/run/wrappers/bin/sudo readlink -f ${dev} || true)"
     exit 1
   """
-}
-
-@NonCPS
-// Why NonCPS? Jenkins CPS does not handle regex matchers reliably.
-// See: https://stackoverflow.com/a/48465528
-def resolve_ghaf_flake_ref(String explicitFlakeRef, String imgUrl, String ociFlakeRef) {
-  def normalizedFlakeRef = explicitFlakeRef?.trim() ?: ociFlakeRef?.trim()
-  if (normalizedFlakeRef) {
-    return normalizedFlakeRef
-  }
-  def match = imgUrl =~ /commit_([a-f0-9]{40})/
-  if (match) {
-    return "git+https://github.com/tiiuae/ghaf?rev=${match[0][1]}"
-  }
-  return null
 }
 
 def run_hw_test(
