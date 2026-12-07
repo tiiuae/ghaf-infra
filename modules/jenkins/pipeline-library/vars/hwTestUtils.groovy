@@ -339,3 +339,47 @@ def collect_hw_test_result(
     optional: true
   )
 }
+def download_verified_image(String reference, String outputDir, boolean secureboot) {
+  def manifestPath = artifactSupport.fetch_build_manifest(reference, outputDir)
+  def manifest = readJSON file: manifestPath
+  def image = artifactSupport.main_image(manifest)
+  if (!image?.path || !image.signature?.path || !image.signature?.signing_key) {
+    error('Build manifest must identify a signed main image for flashing')
+  }
+
+  def quotedReference = artifactSupport.shell_quote(reference)
+  sh "oras pull --keep-old-files -o ${artifactSupport.shell_quote(outputDir)} ${quotedReference}"
+  def imagePath = artifactSupport.downloaded_file(outputDir, image.path)
+  def signaturePath = artifactSupport.downloaded_file(outputDir, image.signature.path)
+  if (fileExists("${outputDir}/attestations")) {
+    error('Unexpected attestations directory in the primary OCI artifact')
+  }
+
+  def roles = [provenance: 'application/vnd.in-toto+json']
+  if (manifest.uefi_sign_requested == true) {
+    roles.uefi_provenance = 'application/vnd.ghaf.uefi-provenance.v1+json'
+  }
+  roles.each { role, artifactType ->
+    def entry = manifest.attestations?.get(role)
+    if (!(entry?.digest?.sha256 ==~ /[0-9a-f]{64}/) ||
+        !entry?.path?.startsWith('attestations/') || entry.signature?.path != "${entry.path}.sig") {
+      error("Build manifest must bind the ${role} referrer")
+    }
+    def referrerDir = "${outputDir}-${role}"
+    dir(referrerDir) {
+      sh "ghaf-fetch --referrer ${artifactType} --layer-digest sha256:${entry.digest.sha256} ${quotedReference}"
+    }
+    [entry.path, entry.signature.path].each { path ->
+      def source = artifactSupport.downloaded_file(referrerDir, path)
+      sh "install -D -- ${artifactSupport.shell_quote(source)} ${artifactSupport.shell_quote("${outputDir}/${path}")}"
+    }
+  }
+
+  sh """
+    policy-checker uefi ${artifactSupport.shell_quote(outputDir)} --fresh ${secureboot ? '--require-uefi' : ''} \
+      --policy /etc/jenkins/provenance-trust-policy.yaml --file ${artifactSupport.shell_quote(image.path)}
+    verify-signature image ${artifactSupport.shell_quote(imagePath)} \
+      ${artifactSupport.shell_quote(signaturePath)} ${artifactSupport.shell_quote(image.signature.signing_key)}
+  """
+  return imagePath
+}

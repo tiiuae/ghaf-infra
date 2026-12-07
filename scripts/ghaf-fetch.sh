@@ -9,7 +9,7 @@ MYNAME="${0##*/}"
 
 usage() {
   cat <<EOF
-Usage: $MYNAME [--all | --primary | --referrer ARTIFACT_TYPE] OCI_REFERENCE
+Usage: $MYNAME [--all | --primary | --referrer ARTIFACT_TYPE [--layer-digest DIGEST]] OCI_REFERENCE
 
 Pull OCI_REFERENCE and referrers returned by 'oras discover' into the current
 directory after selecting the artifact and referrers interactively with gum.
@@ -17,6 +17,7 @@ The selector shows org.opencontainers.image.description when available. With
 --all, pull OCI_REFERENCE and all referrers without requiring an interactive
 terminal. --primary pulls only the primary artifact and its manifest. --referrer
 pulls only referrers with the specified artifact type. Both are noninteractive.
+With --layer-digest, pull the first matching referrer with that layer digest.
 
 Example:
 
@@ -37,6 +38,7 @@ main() {
 
   pull_mode=interactive
   referrer_type=""
+  layer_digest=""
   case "${1:-}" in
   --all | --primary)
     pull_mode="${1#--}"
@@ -50,6 +52,14 @@ main() {
     pull_mode=referrer
     referrer_type="$2"
     shift 2
+    if [[ ${1:-} == --layer-digest ]]; then
+      if [[ ! ${2:-} =~ ^sha256:[0-9a-f]{64}$ ]]; then
+        printf "Error: expected a sha256 layer digest\n" >&2
+        exit 1
+      fi
+      layer_digest="$2"
+      shift 2
+    fi
     ;;
   esac
 
@@ -148,6 +158,17 @@ main() {
   while IFS= read -r selected_artifact; do
     selected_digest="${selected_artifact##* | }"
     pull_reference="$repository@$selected_digest"
+
+    if [[ -n $layer_digest ]]; then
+      referrer_manifest="$(oras manifest fetch --format json "$pull_reference")"
+      if ! jq -e --arg digest "$layer_digest" --arg subject "$digest" '
+        .content.subject.digest == $subject and any(.content.layers[]?; .digest == $digest)
+      ' <<<"$referrer_manifest" >/dev/null; then
+        continue
+      fi
+      oras pull "$pull_reference"
+      return
+    fi
 
     printf "[+] Pulling: %s\n" "$pull_reference"
     if [ "$selected_digest" = "$config_digest" ]; then

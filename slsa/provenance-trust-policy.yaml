@@ -2,7 +2,16 @@ version: '2.0'
 signature:
   verify: true
 
+signing_keys:
+  uefi:
+    - pkcs11:token=YubiHSM;object=uefi-ghaf-db
+
 criteria:
+  - id: statement-type
+    description: Nix provenance uses in-toto Statement v1
+    required: true
+    cel: _type == 'https://in-toto.io/Statement/v1'
+
   - id: predicate-type-slsa-provenance-v1
     description: Provenance predicate type is SLSA Provenance v1
     required: true
@@ -12,16 +21,6 @@ criteria:
     description: Provenance build type is the Ghaf Jenkins Nix build type
     required: true
     cel: predicate.buildDefinition.buildType == 'https://github.com/tiiuae/ghaf-infra/blob/ea938e90/slsa/v1.0/L1/buildtype.md'
-
-  - id: target-repo-ghaf
-    description: Target repository is tiiuae/ghaf
-    required: true
-    cel: predicate.buildDefinition.externalParameters.target.repository == 'https://github.com/tiiuae/ghaf/'
-
-  - id: built-recently
-    description: Build was finished less than 6 hours ago
-    required: true
-    cel: now - timestamp(predicate.runDetails.metadata.finishedOn) < duration('6h')
 
   - id: builder-id-hetzner
     description: Built on Hetzner CI dbg, dev, prod, release or UAE Azure CI dev, prod, release
@@ -36,3 +35,32 @@ criteria:
         'https://ci-dev.uaenorth.cloudapp.azure.com/',
         'https://ci-release.uaenorth.cloudapp.azure.com/'
       ]
+
+freshness_criteria:
+  - id: built-recently
+    description: Build was finished less than 6 hours ago
+    required: true
+    cel: now - timestamp(predicate.runDetails.metadata.finishedOn) < duration('6h')
+
+uefi_criteria:
+  - id: uefi-statement-type
+    description: UEFI provenance uses the Jenkins UEFI signing build type and SLSA Provenance v1
+    required: true
+    cel: |
+      _type == 'https://in-toto.io/Statement/v1' &&
+      predicateType == 'https://slsa.dev/provenance/v1' &&
+      predicate.buildDefinition.buildType == 'https://github.com/tiiuae/ghaf-infra/blob/main/slsa/v1.0/L1/uefi-buildtype.md'
+
+  - id: uefi-signer
+    description: The UEFI signer and its input match the target and the signing key is authorized
+    required: true
+    cel: |
+      predicate.buildDefinition.internalParameters.signing_key in signing_keys.uefi &&
+      ((has(nix_target.sysupdate) && nix_target.sysupdate)
+        ? predicate.buildDefinition.internalParameters.signer == 'uefi-sign-sysupdate' &&
+          predicate.buildDefinition.externalParameters.input.endsWith('.manifest')
+        : nix_target.name.contains('nvidia-jetson-orin')
+          ? predicate.buildDefinition.internalParameters.signer == 'uefisign-orin' &&
+            predicate.buildDefinition.externalParameters.input == '.'
+          : predicate.buildDefinition.internalParameters.signer == 'uefisign' &&
+            predicate.buildDefinition.externalParameters.input.matches('[.](img|raw|iso)([.]zst)?$'))

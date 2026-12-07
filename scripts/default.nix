@@ -8,8 +8,10 @@
     { pkgs, ... }:
     let
       slsa-pki = inputs.ghaf-infra-pki.packages.${pkgs.stdenv.hostPlatform.system}.slsa-pki;
+      yubi-uefi-pki = inputs.ghaf-infra-pki.packages.${pkgs.stdenv.hostPlatform.system}.yubi-uefi-pki;
       verificationTools = self.lib.mkVerificationTools {
         inherit pkgs;
+        uefiCertificate = "${yubi-uefi-pki}/share/ghaf-infra-pki/uefi/DB.pem";
         certificateDirectories.NetHSM = [
           "${slsa-pki}/share/ghaf-infra-pki/slsa/nethsm-tampere-mca"
           "${slsa-pki}/share/ghaf-infra-pki/slsa/nethsm-uae-mca"

@@ -54,3 +54,48 @@ func TestReleaseImagePolicyCompatibility(t *testing.T) {
 		})
 	}
 }
+
+func TestReleaseRepositoryPolicy(t *testing.T) {
+	policyPath := os.Getenv("RELEASE_POLICY_FILE")
+	if policyPath == "" {
+		policyPath = "../../../slsa/release-policy.yaml"
+	}
+	policy, err := readPolicy(policyPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var criteria []Criteria
+	for _, criterion := range policy.Criteria {
+		if criterion.Id == "target-repo-ghaf" {
+			criteria = append(criteria, criterion)
+		}
+	}
+	if len(criteria) != 1 {
+		t.Fatal("missing target-repo-ghaf criterion")
+	}
+	for _, test := range []struct {
+		repository  string
+		wantFailure bool
+	}{
+		{"https://github.com/tiiuae/ghaf/", false},
+		{"https://github.com/contributor/ghaf.git", true},
+	} {
+		t.Run(test.repository, func(t *testing.T) {
+			input := map[string]any{
+				"files": map[string]any{"provenance": true},
+				"provenance": map[string]any{"predicate": map[string]any{
+					"buildDefinition": map[string]any{"externalParameters": map[string]any{
+						"target": map[string]any{"repository": test.repository},
+					}},
+				}},
+			}
+			_, failures, err := evaluateCriteria(input, criteria, releaseVariables()...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if failures != test.wantFailure {
+				t.Fatalf("policy failures = %v, want %v", failures, test.wantFailure)
+			}
+		})
+	}
+}
