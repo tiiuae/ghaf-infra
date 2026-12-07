@@ -41,23 +41,17 @@ def pipelineParameters(boolean useFlakePinnedDefault, Map defaults, Map agentCho
       defaultValue: '',
       description: '''
         Published OCI image reference. If specified, the target device is flashed with the published image before running the tests.
-        Can be left empty, in which case IMG_URL or DEVICE_TAG may be used instead.'''.stripIndent()),
-    string(
-      name: 'IMG_URL',
-      defaultValue: '',
-      description: '''
-        Target image url. If specified, the target device is flashed with the given image before running the tests.
-        Can be left empty, in which case DEVICE_TAG must be specified. With installer image this is mandatory to give!'''.stripIndent()),
+        Leave empty to test the image already on the device.'''.stripIndent()),
     string(
       name: 'TEST_TARGET',
       defaultValue: '',
       description: '''
-        Concrete target identity to test. When set, this controls device selection and job identity even if OCI_IMAGE_REF or IMG_URL points to a generic build artifact.'''.stripIndent()),
+        Concrete target identity to test. Set this to control device selection when OCI_IMAGE_REF points to a generic build artifact.'''.stripIndent()),
     string(
       name: 'GHAF_FLAKE_REF',
       defaultValue: '',
       description: '''
-        Optional pinned Ghaf flake reference for flash-script. Leave empty to derive it from OCI metadata or IMG_URL.
+        Optional pinned Ghaf flake reference for flash-script. Leave empty to derive it from OCI metadata.
         Set this explicitly for images built from refs that are not fetchable by commit SHA alone, such as PR merge refs.'''.stripIndent()),
     booleanParam(
       name: 'USE_LEGACY_DD_FLASH',
@@ -71,22 +65,21 @@ def pipelineParameters(boolean useFlakePinnedDefault, Map defaults, Map agentCho
       name: 'DEVICE_TAG',
       choices: devices,
       description: '''
-        Select the target device. If DEVICE_TAG is selected and both IMG_URL and OCI_IMAGE_REF are left empty, the target device is not flashed.
-        Instead, tests will be run against the image flashed on the target device at the time of triggering this job.
-        If IMG_URL or OCI_IMAGE_REF is selected together with DEVICE_TAG, the selected device is flashed with the given image.'''.stripIndent()),
+        Select the target device. If OCI_IMAGE_REF is provided, the selected device is flashed with that image.
+        If OCI_IMAGE_REF is empty, tests run against the image already on the device.'''.stripIndent()),
     string(
       name: 'JOB_SELECTOR',
       defaultValue: '',
       description: '''
         Legacy fallback for explicit test identity. Used only when TEST_TARGET is empty.
-        If neither TEST_TARGET, JOB_SELECTOR, nor a build target derived from OCI_IMAGE_REF or IMG_URL is available, DEVICE_TAG is used as the job.
+        If TEST_TARGET, JOB_SELECTOR, and the OCI build target are all empty, DEVICE_TAG is used as the job.
         For example system76-darp11-b-storeDisk-debug-installer or system76-darp11-b-storeDisk-debug.'''.stripIndent()),
     choice(
       name: 'TESTAGENT_HOST',
       choices: hosts,
       description: '''
         Select the testagent-host. This parameter allows specifying the exact testagent in case Jenkins controller is
-        connected with multiple agents. Can be used together with IMG_URL, OCI_IMAGE_REF, and DEVICE_TAG.'''.stripIndent()),
+        connected with multiple agents. Can be used together with OCI_IMAGE_REF and DEVICE_TAG.'''.stripIndent()),
     booleanParam(name: 'SECUREBOOT', defaultValue: false, description: 'Test on secure boot enabled hardware'),
     booleanParam(name: 'BOOT', defaultValue: true, description: 'Run boot test before any other tests (if any).'),
     booleanParam(name: 'WIPE_ONLY', defaultValue: false, description: 'Run just internal memory wiping stage! Use this option ONLY with installer image!.'),
@@ -100,14 +93,13 @@ def init() {
   if(!params || params.RELOAD_ONLY) {
     return 'built-in'
   }
-  env.OCI_TARGET = ''
-  env.OCI_SOURCE_REF = ''
-  if (params.OCI_IMAGE_REF) {
-    def annotations = artifactSupport.oci_annotations(params.OCI_IMAGE_REF)
-    env.OCI_TARGET = annotations[TARGET_ANNOTATION] ?: ''
-    env.OCI_SOURCE_REF = annotations[SOURCE_REF_ANNOTATION] ?: ''
+  env.OCI_IMAGE_REF = params.OCI_IMAGE_REF?.trim() ?: ''
+  if (!env.OCI_IMAGE_REF && params.IMG_URL?.trim()) {
+    error('IMG_URL is no longer supported. Provide OCI_IMAGE_REF to flash the requested image.')
   }
-  env.BUILD_TARGET = hwTestUtils.derive_target_name(params.IMG_URL, env.OCI_TARGET) ?: ''
+  def annotations = env.OCI_IMAGE_REF ? artifactSupport.oci_annotations(env.OCI_IMAGE_REF) : [:]
+  env.BUILD_TARGET = annotations[TARGET_ANNOTATION]?.trim() ?: ''
+  env.OCI_SOURCE_REF = annotations[SOURCE_REF_ANNOTATION]?.trim() ?: ''
   env.TEST_TARGET =
     params.TEST_TARGET?.trim() ?: env.BUILD_TARGET ?: (params.JOB_SELECTOR?.trim() ?: params.DEVICE_TAG) ?: ''
   env.JOB_TARGET = env.BUILD_TARGET ?: params.JOB_SELECTOR?.trim() ?: env.TEST_TARGET ?: params.DEVICE_TAG
@@ -133,7 +125,7 @@ def init() {
   if (!deviceInfo) {
     error(
       "DEVICE_TAG is not defined and could not be derived from TEST_TARGET '${params.TEST_TARGET}', " +
-        "JOB_SELECTOR '${params.JOB_SELECTOR}', IMG_URL '${params.IMG_URL}', OCI_IMAGE_REF '${params.OCI_IMAGE_REF}', or explicit DEVICE_TAG"
+        "JOB_SELECTOR '${params.JOB_SELECTOR}' or OCI_IMAGE_REF '${env.OCI_IMAGE_REF}'"
     )
   }
   env.DEVICE_NAME = deviceInfo.name
@@ -150,14 +142,8 @@ def ghaf_robot_test(String tags) {
   env.ROBOT_EXECUTED = 'true'
   env.INCLUDE_TEST_TAGS = "${tags}"
   env.COMMIT_HASH = 'NONE'
-  if (params.IMG_URL) {
-    def imgUrlMatch = params.IMG_URL =~ /commit_([a-f0-9]{40})/
-    if (imgUrlMatch) {
-      env.COMMIT_HASH = imgUrlMatch[0][1]
-    }
-  }
   def flakeRef = env.GHAF_FLAKE_REF ?: params.GHAF_FLAKE_REF ?: env.OCI_SOURCE_REF
-  if (env.COMMIT_HASH == 'NONE' && flakeRef) {
+  if (flakeRef) {
     def flakeRefMatch = flakeRef =~ /[?&]rev=([a-f0-9]{40})(?:[&#]|$)/
     if (flakeRefMatch) {
       env.COMMIT_HASH = flakeRefMatch[0][1]
@@ -302,20 +288,15 @@ pipeline {
           }
         }
         stage('Image download') {
-          when { expression { params && (params.IMG_URL || params.OCI_IMAGE_REF) } }
+          when { expression { env.OCI_IMAGE_REF } }
           steps {
             script {
-              def img_path
-              if (params.OCI_IMAGE_REF) {
-                def manifestPath = artifactSupport.fetch_build_manifest(params.OCI_IMAGE_REF, TMP_IMG_DIR)
-                def manifest = readJSON file: manifestPath
-                def image = artifactSupport.main_image(manifest)
-                if (!image?.path) error("Build manifest must identify a main image for flashing")
-                artifactSupport.oras_pull_json(params.OCI_IMAGE_REF, TMP_IMG_DIR)
-                img_path = artifactSupport.downloaded_file(TMP_IMG_DIR, image.path)
-              } else {
-                img_path = artifactSupport.run_wget(params.IMG_URL, TMP_IMG_DIR)
-              }
+              def manifestPath = artifactSupport.fetch_build_manifest(env.OCI_IMAGE_REF, TMP_IMG_DIR)
+              def manifest = readJSON file: manifestPath
+              def image = artifactSupport.main_image(manifest)
+              if (!image?.path) error("Build manifest must identify a main image for flashing")
+              artifactSupport.oras_pull_json(env.OCI_IMAGE_REF, TMP_IMG_DIR)
+              def img_path = artifactSupport.downloaded_file(TMP_IMG_DIR, image.path)
               println "Downloaded image to workspace: ${img_path}"
               if (params.USE_LEGACY_DD_FLASH) {
                 // Uncompress for the legacy dd flashing path.
@@ -338,7 +319,7 @@ pipeline {
           }
         }
         stage('Flash') {
-          when { expression { params && (params.IMG_URL || params.OCI_IMAGE_REF) } }
+          when { expression { env.OCI_IMAGE_REF } }
           steps {
             script {
               sh env.ACRONAME_RESET_CMD
@@ -365,12 +346,9 @@ pipeline {
                 if (env.FLASH_INPUT_PATH.endsWith('.raw')) {
                   error("flash-script does not support '.raw' images. Enable USE_LEGACY_DD_FLASH to flash '${env.FLASH_INPUT_PATH}' with dd.")
                 }
-                def ghafFlakeRef = hwTestUtils.resolve_ghaf_flake_ref(params.GHAF_FLAKE_REF, params.IMG_URL, env.OCI_SOURCE_REF)
+                def ghafFlakeRef = params.GHAF_FLAKE_REF?.trim() ?: env.OCI_SOURCE_REF
                 if (!ghafFlakeRef) {
-                  if (params.OCI_IMAGE_REF) {
-                    error("Missing GHAF_FLAKE_REF and unable to derive it from OCI image '${params.OCI_IMAGE_REF}'. Set GHAF_FLAKE_REF or enable USE_LEGACY_DD_FLASH.")
-                  }
-                  error("Missing GHAF_FLAKE_REF and unable to derive Ghaf commit from IMG_URL '${params.IMG_URL}'. Set GHAF_FLAKE_REF or enable USE_LEGACY_DD_FLASH.")
+                  error("Missing GHAF_FLAKE_REF and unable to derive it from OCI image '${env.OCI_IMAGE_REF}'. Set GHAF_FLAKE_REF or enable USE_LEGACY_DD_FLASH.")
                 }
                 env.GHAF_FLAKE_REF = ghafFlakeRef
                 println "Building flash-script from GHAF_FLAKE_REF: ${ghafFlakeRef}"

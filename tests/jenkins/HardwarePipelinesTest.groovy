@@ -44,7 +44,6 @@ def pipelineModel = new GroovyShell().parse(
     env: selectedEnv,
     params: [TEST_TARGET: device.target, DEVICE_TAG: device.tag, SECUREBOOT: true, TESTAGENT_HOST: 'prod'],
     pipelineModel: pipelineModel,
-    hwTestUtils: [derive_target_name: { img, oci -> null }],
     nodesByLabel: { Map args -> selectedLabel = args.label; ['test-node'] },
     echo: { message -> },
     error: { message -> throw new IllegalArgumentException(message) },
@@ -66,6 +65,16 @@ def automated = new GroovyShell(classLoader).parse(
   ])
   automated.ghaf_robot_test('relayboot')
   assert testEnv.INCLUDE_TEST_TAGS == "${base}ANDrelaybootNOTexcl-secboot"
+}
+
+manual.binding.setVariable('env', [:])
+manual.binding.setVariable('params', [IMG_URL: 'https://example.com/image.img', DEVICE_TAG: 'lenovo-x1'])
+manual.binding.setVariable('error', { String message -> throw new IllegalStateException(message) })
+try {
+  manual.init()
+  assert false : 'A legacy image request must fail during initialization'
+} catch (IllegalStateException e) {
+  assert e.message.contains('Provide OCI_IMAGE_REF')
 }
 
 def inNode = false

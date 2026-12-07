@@ -326,8 +326,9 @@ Local `-a` input does not authenticate additional output files.
 
 Hardware-test consumers, release policy checks, and archival also accept v1
 manifests. Legacy releases retain their image layout and verify every listed
-image signature. Flashing a legacy manifest with several images requires an
-`IMG_URL` selecting a specific image; OCI flashing requires a unique image.
+image signature. Hardware tests can flash a v1 OCI artifact when its manifest
+lists exactly one image. The manual hardware test job also accepts an empty
+`OCI_IMAGE_REF` to test the image already on the device.
 
 Consumer-facing changes from v1 are `images/` to `output/`, manifest schema v2,
 and OCI artifact type `application/vnd.ghaf.image.v1` to

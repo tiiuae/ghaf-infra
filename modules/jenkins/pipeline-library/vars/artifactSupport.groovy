@@ -1,8 +1,6 @@
 // SPDX-FileCopyrightText: 2022-2026 TII (SSRC) and the Ghaf contributors
 // SPDX-License-Identifier: Apache-2.0
 
-import java.util.regex.Pattern
-
 def shell_quote(String value) {
   if (value == null) {
     return "''"
@@ -39,14 +37,13 @@ def fetch_build_manifest(String reference, String outputDir) {
   return path
 }
 
-def main_image(Map manifest, String requestedPath = null) {
+def main_image(Map manifest) {
   if (manifest.images == null && manifest.image) return manifest.image
   def images = manifest.images ?: []
-  def matches = requestedPath ? images.findAll { it.path == requestedPath } : images
-  if (matches.size() != 1) {
-    error("Legacy build manifest must identify one image to flash; found ${matches.size()} matching images")
+  if (images.size() != 1) {
+    error("Legacy build manifest must identify one image to flash; found ${images.size()} images")
   }
-  return matches[0]
+  return images[0]
 }
 
 def downloaded_file(String directory, String path) {
@@ -99,24 +96,6 @@ def parse_oci_reference(String reference) {
     tag: null,
     digest: null,
   ]
-}
-
-def run_wget(String url, String to_dir) {
-  def quotedDir = shell_quote(to_dir)
-  def quotedUrl = shell_quote(url)
-  def command = "wget --show-progress --progress=dot:giga --force-directories --timestamping " +
-    "-P ${quotedDir} ${quotedUrl} 2>&1 | tee /dev/stderr"
-  def output = sh(
-    script: "bash -o pipefail -c ${shell_quote(command)}",
-    returnStdout: true
-  ).trim()
-  // wget prints the saved path inside curly quotes, so straight apostrophes
-  // remain valid filename characters and must not terminate the match.
-  def matcher = output =~ /(${Pattern.quote(to_dir)}[^’\r\n]+)/
-  if (matcher.find()) {
-    return matcher.group(1)
-  }
-  error("Failed to determine downloaded file path for '${url}'")
 }
 
 def archive_robot_artifacts(String tmp_img_dir, boolean should_archive) {
