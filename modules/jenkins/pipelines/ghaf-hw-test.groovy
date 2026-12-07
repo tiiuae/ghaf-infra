@@ -30,16 +30,15 @@ def pipelineParameters(boolean useFlakePinnedDefault, Map defaults) {
     string(name: 'CI_TEST_REPO_URL', defaultValue: defaults.get('CI_TEST_REPO_URL', 'https://github.com/tiiuae/ci-test-automation.git'), description: 'Select ci-test-automation repository.'),
     string(name: 'CI_TEST_REPO_BRANCH', defaultValue: defaults.get('CI_TEST_REPO_BRANCH', 'main'), description: 'Select ci-test-automation branch to checkout.'),
     string(name: 'OCI_IMAGE_REF', defaultValue: '', description: 'Published OCI image reference.'),
-    string(name: 'IMG_URL', defaultValue: '', description: 'Target image url.'),
     string(
       name: 'TEST_TARGET',
       defaultValue: '',
-      description: 'Concrete target identity to test. If empty, derive it from OCI_IMAGE_REF or IMG_URL.'),
+      description: 'Concrete target identity to test. If empty, derive it from OCI metadata.'),
     string(
       name: 'DEVICE_TAG',
       defaultValue: defaults.get('DEVICE_TAG', ''),
       description: 'Concrete device tag for agent selection. If empty, derive it from TEST_TARGET.'),
-    string(name: 'GHAF_FLAKE_REF', defaultValue: '', description: 'Pinned Ghaf flake reference for flash-script. If empty, derive it from OCI metadata or IMG_URL commit.'),
+    string(name: 'GHAF_FLAKE_REF', defaultValue: '', description: 'Pinned Ghaf flake reference for flash-script. If empty, derive it from OCI metadata.'),
     string(name: 'TESTSET', defaultValue: '_relayboot_', description: 'Target testset, e.g.: _relayboot_, _relayboot_bat_, _relayboot_pre-merge_, etc.'),
     string(name: 'TEST_TAGS', defaultValue: '', description: 'JSON array of Robot tag expressions to run in order in this job. Takes precedence over TESTSET.'),
     string(name: 'TESTAGENT_HOST', defaultValue: defaults.get('TESTAGENT_HOST', ''), description: 'Target testagent host, e.g.: dev, prod, release'),
@@ -51,24 +50,17 @@ def pipelineParameters(boolean useFlakePinnedDefault, Map defaults) {
 ////////////////////////////////////////////////////////////////////////////////
 
 def init() {
-  if(!params || params.RELOAD_ONLY) {
+  if (params.RELOAD_ONLY) {
     return 'built-in'
   }
-  def ociImageRef = params.OCI_IMAGE_REF?.trim()
-  def imgUrl = params.IMG_URL?.trim()
-  env.OCI_TARGET = ''
-  env.OCI_SOURCE_REF = ''
-    env.OCI_IMAGE_REVISION = ''
-  if (ociImageRef) {
-    def annotations = artifactSupport.oci_annotations(ociImageRef)
-    env.OCI_TARGET = annotations[TARGET_ANNOTATION] ?: ''
-    env.OCI_SOURCE_REF = annotations[SOURCE_REF_ANNOTATION] ?: ''
-    env.OCI_IMAGE_REVISION = annotations[SOURCE_REVISION_ANNOTATION] ?: ''
+  env.OCI_IMAGE_REF = params.OCI_IMAGE_REF?.trim() ?: ''
+  if (!env.OCI_IMAGE_REF) {
+    error('Missing OCI_IMAGE_REF parameter')
   }
-  if (!ociImageRef && !imgUrl) {
-    error("Missing OCI_IMAGE_REF or IMG_URL parameter")
-  }
-  env.BUILD_TARGET = hwTestUtils.derive_target_name(imgUrl, env.OCI_TARGET) ?: ''
+  def annotations = artifactSupport.oci_annotations(env.OCI_IMAGE_REF)
+  env.BUILD_TARGET = annotations[TARGET_ANNOTATION]?.trim() ?: ''
+  env.OCI_SOURCE_REF = annotations[SOURCE_REF_ANNOTATION]?.trim() ?: ''
+  env.OCI_IMAGE_REVISION = annotations[SOURCE_REVISION_ANNOTATION] ?: ''
   env.TEST_TARGET = params.TEST_TARGET?.trim() ?: env.BUILD_TARGET ?: ''
   env.JOB_TARGET = env.BUILD_TARGET ?: env.TEST_TARGET
   env.TEST_TAGS = params.TEST_TAGS?.trim() ?: ''
@@ -84,17 +76,8 @@ def init() {
   env.UPSTREAM_PROJECT = upstreamCause?.upstreamProject ?: ''
   env.UPSTREAM_BUILD_ID = upstreamCause?.upstreamBuild ?: ''
   def explicitDeviceTag = params.DEVICE_TAG?.trim()
-  // Resolve the target here as well for controller-side fail-fast validation and
-  // device/agent selection. The agent-side Resolve target stage repeats this so
-  // it can initialize runtime state after node allocation.
-  if (imgUrl && !env.BUILD_TARGET) {
-    error("Unsupported IMG_URL layout '${params.IMG_URL}': expected a path containing commit_<sha>/<target>/...")
-  }
   if (!env.TEST_TARGET) {
-    if (ociImageRef) {
-      error("Unable to derive test target from OCI image '${ociImageRef}'. Set TEST_TARGET explicitly.")
-    }
-    error("Unable to derive test target from IMG_URL '${params.IMG_URL}'")
+    error("Unable to derive test target from OCI image '${env.OCI_IMAGE_REF}'. Set TEST_TARGET explicitly.")
   }
   def deviceInfo = pipelineModel.device_info(env.TEST_TARGET, params.SECUREBOOT, explicitDeviceTag)
   if (!deviceInfo) {
@@ -115,18 +98,6 @@ def init() {
     error("No test agents online")
   }
   return label
-}
-
-@NonCPS
-def split_img_url(String img_url) {
-  // Why NonCPS? See: https://stackoverflow.com/a/48465528
-  def match = img_url =~ /(.*commit_[a-f0-9]{40})\/([^\/]+)\/(.+)/
-  def split = [
-    "artifacts_url"   : match[0][1],
-    "target_name"     : match[0][2],
-    "img_relpath"     : match[0][3]
-  ]
-  return split
 }
 
 def ghaf_robot_test(String testname='relayboot', String testTags = null) {
@@ -159,15 +130,7 @@ def ghaf_robot_test(String testname='relayboot', String testTags = null) {
     env.ROBOT_EXECUTED = 'true'
     sh 'rm -f *.txt *.png *.jpeg *.mp4 *.mkv *.wav output.xml report.html log.html'
     // On failure, continue the pipeline execution
-    env.COMMIT_HASH = 'NONE'
-    if (env.OCI_IMAGE_REVISION ==~ /[a-f0-9]{40}/) {
-      env.COMMIT_HASH = env.OCI_IMAGE_REVISION
-    } else if (params.IMG_URL) {
-      def match = params.IMG_URL =~ /commit_([a-f0-9]{40})/
-      if (match) {
-        env.COMMIT_HASH = match[0][1]
-      }
-    }
+    env.COMMIT_HASH = (env.OCI_IMAGE_REVISION ==~ /[a-f0-9]{40}/) ? env.OCI_IMAGE_REVISION : 'NONE'
     try {
       def robotCommand = { String extraArgs ->
         env.EXTRA_ROBOT_ARGS = extraArgs ?: ''
@@ -316,39 +279,24 @@ pipeline {
         stage('Verify provenance') {
           steps {
             script {
-              def provenance_path
-              def sig_path
-              def manifest_path
-              if (params.OCI_IMAGE_REF) {
-                def discovery = readJSON(
-                  text: artifactSupport.run_cmd("oras discover --format json '${params.OCI_IMAGE_REF}'")
-                )
-                def referrer = discovery.referrers?.find { it.artifactType == IN_TOTO_MEDIA_TYPE }
-                def provenanceRef = referrer?.reference
-                if (!provenanceRef && referrer?.digest) {
-                  provenanceRef = "${artifactSupport.parse_oci_reference(params.OCI_IMAGE_REF).repository}@${referrer.digest}"
-                }
-                if (!provenanceRef) {
-                  error("Unable to discover provenance referrer for OCI image '${params.OCI_IMAGE_REF}'")
-                }
-                def pullResult = artifactSupport.oras_pull_json(provenanceRef, TMP_IMG_DIR)
-                provenance_path = artifactSupport.find_oci_pull_file(pullResult, IN_TOTO_MEDIA_TYPE)
-                sig_path = artifactSupport.find_oci_pull_file(pullResult, DETACHED_SIGNATURE_MEDIA_TYPE)
-                if (!provenance_path || !sig_path) {
-                  error("Unable to derive provenance files from OCI referrer '${provenanceRef}'")
-                }
-                manifest_path = artifactSupport.fetch_build_manifest(params.OCI_IMAGE_REF, TMP_IMG_DIR)
-              } else {
-                def split = split_img_url(params.IMG_URL)
-                def artifacts_url = split["artifacts_url"]
-                def target = split["target_name"]
-                def provenance_url = "${artifacts_url}/${target}/attestations/provenance.json"
-                def signature_url = "${provenance_url}.sig"
-                println("provenance_url: ${provenance_url}")
-                provenance_path = artifactSupport.run_wget(provenance_url, TMP_IMG_DIR)
-                sig_path = artifactSupport.run_wget(signature_url, TMP_IMG_DIR)
-                manifest_path = artifactSupport.run_wget("${artifacts_url}/${target}/manifest.json", TMP_IMG_DIR)
+              def discovery = readJSON(
+                text: artifactSupport.run_cmd("oras discover --format json ${artifactSupport.shell_quote(env.OCI_IMAGE_REF)}")
+              )
+              def referrer = discovery.referrers?.find { it.artifactType == IN_TOTO_MEDIA_TYPE }
+              def provenanceRef = referrer?.reference
+              if (!provenanceRef && referrer?.digest) {
+                provenanceRef = "${artifactSupport.parse_oci_reference(env.OCI_IMAGE_REF).repository}@${referrer.digest}"
               }
+              if (!provenanceRef) {
+                error("Unable to discover provenance referrer for OCI image '${env.OCI_IMAGE_REF}'")
+              }
+              def pullResult = artifactSupport.oras_pull_json(provenanceRef, TMP_IMG_DIR)
+              def provenance_path = artifactSupport.find_oci_pull_file(pullResult, IN_TOTO_MEDIA_TYPE)
+              def sig_path = artifactSupport.find_oci_pull_file(pullResult, DETACHED_SIGNATURE_MEDIA_TYPE)
+              if (!provenance_path || !sig_path) {
+                error("Unable to derive provenance files from OCI referrer '${provenanceRef}'")
+              }
+              def manifest_path = artifactSupport.fetch_build_manifest(env.OCI_IMAGE_REF, TMP_IMG_DIR)
               env.BUILD_MANIFEST_PATH = manifest_path
               def buildManifest = readJSON file: manifest_path
               def signingKey = buildManifest.attestations?.provenance?.signature?.signing_key
@@ -368,24 +316,14 @@ pipeline {
           steps {
             script {
               def buildManifest = readJSON file: env.BUILD_MANIFEST_PATH
-              def requestedPath = params.OCI_IMAGE_REF ? null : split_img_url(params.IMG_URL).img_relpath
-              def image = artifactSupport.main_image(buildManifest, requestedPath)
+              def image = artifactSupport.main_image(buildManifest)
               def signingKey = image?.signature?.signing_key
               if (!image?.path || !image.signature?.path || !signingKey) {
                 error("Build manifest must identify a signed main image for flashing")
               }
-              def img_path
-              def sig_path
-              if (params.OCI_IMAGE_REF) {
-                artifactSupport.oras_pull_json(params.OCI_IMAGE_REF, TMP_IMG_DIR)
-                img_path = artifactSupport.downloaded_file(TMP_IMG_DIR, image.path)
-                sig_path = artifactSupport.downloaded_file(TMP_IMG_DIR, image.signature.path)
-              } else {
-                def split = split_img_url(params.IMG_URL)
-                def base_url = "${split.artifacts_url}/${split.target_name}"
-                img_path = artifactSupport.run_wget(params.IMG_URL, TMP_IMG_DIR)
-                sig_path = artifactSupport.run_wget("${base_url}/${image.signature.path}", TMP_IMG_DIR)
-              }
+              artifactSupport.oras_pull_json(env.OCI_IMAGE_REF, TMP_IMG_DIR)
+              def img_path = artifactSupport.downloaded_file(TMP_IMG_DIR, image.path)
+              def sig_path = artifactSupport.downloaded_file(TMP_IMG_DIR, image.signature.path)
               println "Downloaded image to workspace: ${img_path}"
               sh "verify-signature image ${artifactSupport.shell_quote(img_path)} ${artifactSupport.shell_quote(sig_path)} ${artifactSupport.shell_quote(signingKey)}"
               // flash-script handles .zst natively; pass the original download path.
@@ -404,12 +342,9 @@ pipeline {
               env.UNMOUNT_CMD = acronameCommands.unmount_cmd
               sh env.ACRONAME_RESET_CMD
               def dev = hwTestUtils.resolve_flash_target(CONF_FILE_PATH, env.DEVICE_NAME, env.MOUNT_CMD, env.UNMOUNT_CMD)
-              def ghafFlakeRef = hwTestUtils.resolve_ghaf_flake_ref(params.GHAF_FLAKE_REF, params.IMG_URL, env.OCI_SOURCE_REF)
+              def ghafFlakeRef = params.GHAF_FLAKE_REF?.trim() ?: env.OCI_SOURCE_REF
               if (!ghafFlakeRef) {
-                if (params.OCI_IMAGE_REF) {
-                  error("Missing GHAF_FLAKE_REF and unable to derive it from OCI image '${params.OCI_IMAGE_REF}'")
-                }
-                error("Missing GHAF_FLAKE_REF and unable to derive Ghaf commit from IMG_URL '${params.IMG_URL}'")
+                error("Missing GHAF_FLAKE_REF and unable to derive it from OCI image '${env.OCI_IMAGE_REF}'")
               }
               env.GHAF_FLAKE_REF = ghafFlakeRef
               println "Building flash-script from GHAF_FLAKE_REF: ${ghafFlakeRef}"
