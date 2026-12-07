@@ -100,7 +100,9 @@ hwTestUtils.binding = new Binding([
     def path = (args.script =~ /http:\/\/localhost:8081([^']+)/)[0][1]
     requests << path
     if (!responses.containsKey(path)) throw new IOException('API unavailable')
-    responses[path] instanceof String ? responses[path] : JsonOutput.toJson(responses[path])
+    def response = responses[path]
+    if (response instanceof Exception) throw response
+    response instanceof String ? response : JsonOutput.toJson(response)
   },
   readJSON: { Map args -> new JsonSlurper().parseText(args.text) },
   readFile: { Map args ->
@@ -165,6 +167,22 @@ assert message.contains('https://[REDACTED]@example.invalid/path?access_token=[R
   assert !message.contains(it)
 }
 
+// Graph View supplies a header, an optional message, and stack frames.
+def traceHeader = 'Found unhandled java.io.IOException exception:'
+def stackFrame = 'PluginClassLoader for workflow-cps//org.example.Flash.run(Flash.java:42)'
+responses[exceptionPath] = traceHeader + '\nFlash operation failed\nAdditional detail\n\t' + stackFrame
+diagnostics = hwTestUtils.collect_hw_test_stages(failedJob)
+assert diagnostics.stages[2].errors[0].message == 'Flash operation failed'
+assert diagnostics.reason == 'Flash: Flash operation failed'
+responses[exceptionPath] = traceHeader + '\n' + stackFrame
+diagnostics = hwTestUtils.collect_hw_test_stages(failedJob)
+assert diagnostics.stages[2].errors[0].message == 'Hardware job step failed'
+assert diagnostics.reason == 'Flash: Hardware job step failed'
+assert !diagnostics.stage_results_error
+responses[exceptionPath] = 'x' * 600
+diagnostics = hwTestUtils.collect_hw_test_stages(failedJob)
+assert diagnostics.stages[2].errors[0].message == 'x' * 512
+
 // Keep collecting after broken Robot XML and prefer the earlier stage for the summary.
 graph.data.stages = [
   [id: '4', name: 'Relay Boot test', state: 'unstable'],
@@ -176,7 +194,8 @@ steps.data.steps = [
   [id: '51', stageId: '5', state: 'failure', name: 'Robot: regression'],
   [id: '61', stageId: '6', state: 'failure', name: 'Shell Script'],
 ]
-responses["${buildPath}/stages/exceptionText?nodeId=41".toString()] = 'script returned exit code 1'
+def bootExceptionPath = "${buildPath}/stages/exceptionText?nodeId=41".toString()
+responses[bootExceptionPath] = 'script returned exit code 1'
 responses["${buildPath}/stages/exceptionText?nodeId=51".toString()] = 'script returned exit code 1'
 responses["${buildPath}/stages/exceptionText?nodeId=61".toString()] = 'Cleanup failed'
 def regressionXml = 'Robot-Framework/test-suites/regression/output.xml'
@@ -190,6 +209,34 @@ assert diagnostics.stages*.errors.flatten()*.message == [
   'script returned exit code 1', 'Suite teardown failed', 'Cleanup failed',
 ]
 assert diagnostics.reason == 'Relay Boot test: script returned exit code 1'
+
+// Missing exception and artifact-list responses leave a fallback and preserve later failures.
+def bootException = responses.remove(bootExceptionPath)
+diagnostics = hwTestUtils.collect_hw_test_stages(failedJob)
+assert diagnostics.stage_results_error
+assert diagnostics.stages*.errors.flatten()*.message == [
+  'Hardware job step failed', 'Suite teardown failed', 'Cleanup failed',
+]
+responses[bootExceptionPath] = bootException
+responses.remove(artifactsPath)
+requests.clear()
+diagnostics = hwTestUtils.collect_hw_test_stages(failedJob)
+assert diagnostics.stage_results_error
+assert diagnostics.stages*.errors.flatten()*.message == [
+  'script returned exit code 1', 'script returned exit code 1', 'Cleanup failed',
+]
+assert requests.count(artifactsPath) == 1
+
+def interruption = new InterruptedException('Build interrupted')
+for (path in [artifactsPath, bootExceptionPath]) {
+  responses[path] = interruption
+  try {
+    hwTestUtils.collect_hw_test_stages(failedJob)
+    assert false : 'Build interruption must propagate'
+  } catch (InterruptedException e) {
+    assert e.is(interruption)
+  }
+}
 warnings.clear()
 
 graph.data.stages = [[id: '1', name: 'Flash', state: 'success']]
