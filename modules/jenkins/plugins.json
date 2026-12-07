@@ -151,9 +151,9 @@
   },
   {
     "name": "credentials",
-    "version": "1521.v1e4763284417",
-    "url": "https://updates.jenkins.io/download/plugins/credentials/1521.v1e4763284417/credentials.hpi",
-    "sha256": "0in1q8mi66gkb4pngzcmsy6arimq2i4gaxk1ybv9vk5yb82nkvp6"
+    "version": "1522.v3c31b_8ea_06fe",
+    "url": "https://updates.jenkins.io/download/plugins/credentials/1522.v3c31b_8ea_06fe/credentials.hpi",
+    "sha256": "1qi4npakkm05k0lbr1ii1q1a8dris6a3p90cng7hfvirym765ffi"
   },
   {
     "name": "credentials-binding",
@@ -163,9 +163,9 @@
   },
   {
     "name": "dark-theme",
-    "version": "719.v705d3d907c71",
-    "url": "https://updates.jenkins.io/download/plugins/dark-theme/719.v705d3d907c71/dark-theme.hpi",
-    "sha256": "0w6jn7s3xcy6776kxkrx8jdal5ypv7r3rxp92niyjsaw4zsm00jz"
+    "version": "720.vb_5f22549e48a_",
+    "url": "https://updates.jenkins.io/download/plugins/dark-theme/720.vb_5f22549e48a_/dark-theme.hpi",
+    "sha256": "0ng62chhrfv72r9rc02xa3mkq3q4d42sm4zk28xb82jm02m95f8j"
   },
   {
     "name": "display-url-api",
@@ -229,9 +229,9 @@
   },
   {
     "name": "github",
-    "version": "1.47.0",
-    "url": "https://updates.jenkins.io/download/plugins/github/1.47.0/github.hpi",
-    "sha256": "1nkq721l7kx1kzkp8nv8brk9r58jny6v8mq05h0z4xq952il1w5r"
+    "version": "1.48.0",
+    "url": "https://updates.jenkins.io/download/plugins/github/1.48.0/github.hpi",
+    "sha256": "18clgwld0abwhn77rixx8w76afmlc7gnq3qzvfn1hzfqdvx49cyn"
   },
   {
     "name": "github-api",
@@ -337,9 +337,9 @@
   },
   {
     "name": "job-dsl",
-    "version": "3752.vb_199526b_20c3",
-    "url": "https://updates.jenkins.io/download/plugins/job-dsl/3752.vb_199526b_20c3/job-dsl.hpi",
-    "sha256": "1pbrx6h86s3cgw3v5dsxmx82g3wl79sj2pjcf86qcqrml23sq0pj"
+    "version": "3759.v91c1108cc4dd",
+    "url": "https://updates.jenkins.io/download/plugins/job-dsl/3759.v91c1108cc4dd/job-dsl.hpi",
+    "sha256": "0rzbgrfm29baj3zkgyifysfkxdmcizr63hz0nick4cwc0i4jwlc0"
   },
   {
     "name": "joda-time-api",
@@ -349,9 +349,9 @@
   },
   {
     "name": "jquery3-api",
-    "version": "3.7.1-687.v68d468e40b_30",
-    "url": "https://updates.jenkins.io/download/plugins/jquery3-api/3.7.1-687.v68d468e40b_30/jquery3-api.hpi",
-    "sha256": "10787mfii9qsfcb6j3ij0i8jssrhx3lpscq0hwxjm1yzldcnsw8n"
+    "version": "3.8.0-763.vde263c2767db_",
+    "url": "https://updates.jenkins.io/download/plugins/jquery3-api/3.8.0-763.vde263c2767db_/jquery3-api.hpi",
+    "sha256": "01ffjq676106ha7mjlk9mj6j0k5p8l269xkxg8rl96l0sk74iw3v"
   },
   {
     "name": "jsch",
@@ -475,9 +475,9 @@
   },
   {
     "name": "pipeline-build-step",
-    "version": "605.v00486e8f4b_3e",
-    "url": "https://updates.jenkins.io/download/plugins/pipeline-build-step/605.v00486e8f4b_3e/pipeline-build-step.hpi",
-    "sha256": "1ziqky59nphnqpqwdb07vfwwr3wjcka5h2vpm3mp5h5hnaibpnf1"
+    "version": "609.v509153b_3e9ed",
+    "url": "https://updates.jenkins.io/download/plugins/pipeline-build-step/609.v509153b_3e9ed/pipeline-build-step.hpi",
+    "sha256": "0r58bj545jk2x5d6s3xs2v6804i46r7vrycn6vcfw61cr0c8s8vn"
   },
   {
     "name": "pipeline-graph-analysis",
@@ -685,9 +685,9 @@
   },
   {
     "name": "timestamper",
-    "version": "1.31",
-    "url": "https://updates.jenkins.io/download/plugins/timestamper/1.31/timestamper.hpi",
-    "sha256": "0mgqqsjqwlzdkbfl8ancn55x4sklgl02af21b47pb39b3559aiq8"
+    "version": "1.32",
+    "url": "https://updates.jenkins.io/download/plugins/timestamper/1.32/timestamper.hpi",
+    "sha256": "137bipk5683xwm66rydfhikfkvfcymjx9d0rc70qm8mdr2qn4x6x"
   },
   {
     "name": "token-macro",
@@ -775,9 +775,9 @@
   },
   {
     "name": "workflow-step-api",
-    "version": "724.v538c2362b_dfb_",
-    "url": "https://updates.jenkins.io/download/plugins/workflow-step-api/724.v538c2362b_dfb_/workflow-step-api.hpi",
-    "sha256": "15lq0hc9d3n52s2pr1bpnmzjxnsqp4nhnfwrf6224x218kg92x48"
+    "version": "730.vdc9cb_b_1ea_43a_",
+    "url": "https://updates.jenkins.io/download/plugins/workflow-step-api/730.vdc9cb_b_1ea_43a_/workflow-step-api.hpi",
+    "sha256": "1pwglwf9ab5vi62vp1n4waymqvysh74hy2pjps4vz3y8dxjmvw7n"
   },
   {
     "name": "workflow-support",
