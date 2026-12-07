@@ -3,7 +3,6 @@
 
 // XmlSlurper is in groovy.util on Jenkins and groovy.xml in newer Groovy.
 import groovy.xml.*
-import org.xml.sax.SAXException
 
 private def get_test_conf_property(String file_path, String device, String property) {
   def device_data = readJSON file: file_path
@@ -218,13 +217,18 @@ private def jenkins_api(String path) {
 }
 
 @NonCPS
-private def redact_error_message(String message) {
-  return message
+private def public_step_message(String message) {
+  def redacted = (message ?: '').trim()
     .replaceAll(/(?s)-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----.*?(?:-----END (?:[A-Z0-9]+ )*PRIVATE KEY-----|$)/, '[REDACTED]')
     .replaceAll(/\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{30,})\b/, '[REDACTED]')
     .replaceAll(/(?i)(\b[a-z][a-z0-9+.-]*:\/\/)[^\s\/@:]+:[^\s\/@]+@/, '$1[REDACTED]@')
     .replaceAll(/(?i)(\b(?:Bearer|Basic)\s+)[A-Za-z0-9_.\/+=:-]+/, '$1[REDACTED]')
     .replaceAll(/(?i)((?:password|passwd|client[_-]secret|access[_-]token|refresh[_-]token|api[_-]key|secret[_-]key|[?&]token|--token)["']?\s*[:= ]\s*)(?:"(?:\\.|[^"\\])*+"|'(?:\\.|[^'\\])*+'|[^\s"'<>;&,}\]]+)/, '$1[REDACTED]')
+  // Graph View prefixes unexpected exceptions and prints frames without an "at " prefix.
+  def body = redacted.replaceFirst(/^Found unhandled \S+ exception:(?:\R|$)/, '')
+  def summary = body.trim().replaceFirst(/(?s)\R.*/, '').trim()
+  if (body != redacted && summary ==~ /(?:.+\/)?\S+\.\S+\([^()]*\)/) return ''
+  return summary.take(512)
 }
 
 @NonCPS
@@ -275,47 +279,51 @@ def collect_hw_test_stages(Map job) {
     steps.data.steps.each { step ->
       def stage = stagesById[step.stageId]
       if (stage != null && step.state in ['failure', 'aborted']) {
-        // Graph View reads the node error directly, including labeled shell steps.
-        def message = jenkins_api("${buildPath}/stages/exceptionText?nodeId=${step.id}")
         if (stage.errors == null) stage.errors = []
-        def failure = [
-          node_id: step.id,
-          message: redact_error_message(message ?: 'Hardware job step failed'),
-        ]
+        def failure = [node_id: step.id]
         stage.errors << failure
-        // Repeated Robot names overwrite their output directory, so only
-        // the last invocation can own the archived XML.
-        if (message ==~ /script returned exit code -?\d+/ && step.name?.startsWith('Robot: ') &&
-          !steps.data.steps.any { it.name == step.name && it.id.toLong() > step.id.toLong() }) {
-          if (robotArtifacts == null) {
-            def artifacts = readJSON(
-              text: jenkins_api("${buildPath}/api/json?tree=artifacts%5BrelativePath%5D"), returnPojo: true
-            )
-            robotArtifacts = artifacts.artifacts
-            if (!(robotArtifacts instanceof List)) error('Hardware job artifact list is unavailable')
-          }
-          def outputXml = "Robot-Framework/test-suites/${step.name.substring(7)}/output.xml".toString()
-          if (robotArtifacts.any { it.relativePath == outputXml }) {
-            failure.output_xml = outputXml
-            try {
+        try {
+          def message = jenkins_api("${buildPath}/stages/exceptionText?nodeId=${step.id}")
+          failure.message = public_step_message(message)
+          // Repeated Robot names overwrite their output directory. Only the
+          // last invocation can own the archived XML.
+          if (message ==~ /script returned exit code -?\d+/ && step.name?.startsWith('Robot: ') &&
+            !steps.data.steps.any { it.name == step.name && it.id.toLong() > step.id.toLong() }) {
+            if (robotArtifacts == null) {
+              // If the lookup fails, keep an empty list for the remaining steps.
+              robotArtifacts = []
+              def artifacts = readJSON(
+                text: jenkins_api("${buildPath}/api/json?tree=artifacts%5BrelativePath%5D"), returnPojo: true
+              )
+              if (!(artifacts.artifacts instanceof List)) error('Hardware job artifact list is unavailable')
+              robotArtifacts = artifacts.artifacts
+            }
+            def outputXml = "Robot-Framework/test-suites/${step.name.substring(7)}/output.xml".toString()
+            if (robotArtifacts.any { it.relativePath == outputXml }) {
+              failure.output_xml = outputXml
               def robotMessage = robot_failure_message(readFile(
                 file: "/var/lib/jenkins/jobs/${job.name}/builds/${job.number}/archive/${outputXml}"
               ))
-              if (robotMessage) failure.message = redact_error_message(robotMessage)
-            } catch (IOException | SAXException e) {
-              incomplete = true
+              failure.message = public_step_message(robotMessage) ?: failure.message
             }
           }
+        } catch (InterruptedException e) {
+          throw e
+        } catch (Exception e) {
+          incomplete = true
         }
+        failure.message = failure.message ?: 'Hardware job step failed'
       } else if (stage != null && step.state == 'unstable') {
         if (stage.warnings == null) stage.warnings = []
-        stage.warnings << [node_id: step.id, message: redact_error_message(step.name)]
+        stage.warnings << [
+          node_id: step.id,
+          message: public_step_message(step.name) ?: 'Hardware job step marked unstable',
+        ]
       }
     }
+  } catch (InterruptedException e) {
+    throw e
   } catch (Exception e) {
-    if (e.getClass().getName() == 'org.jenkinsci.plugins.workflow.steps.FlowInterruptedException') {
-      throw e
-    }
     // Keep any stages already collected, without turning a diagnostics outage
     // into a test failure or preventing the existing results from publishing.
     incomplete = true

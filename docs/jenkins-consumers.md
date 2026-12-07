@@ -146,15 +146,17 @@ Robot starts. These fields are also included in the target's aggregate
 `test-results.json`.
 
 The collector uses controller-local read-only Jenkins API access as
-`pipeline-diagnostics`. It exports error messages with credential-pattern
-redaction. For failed Robot invocations, the error uses the first nonempty failed
-test status message or falls back to a failed suite status message. The error's
+`pipeline-diagnostics`. It exports short error and warning summaries with
+credential-pattern redaction. Console output and stack traces stay in Jenkins.
+For failed Robot invocations, the error uses the first nonempty failed test
+status message or falls back to a failed suite status message. The error's
 `output_xml` points to the archived XML relative to the hardware job's artifact
 root. The XML is also copied into the parent result directory. When a Robot
-message is unavailable, the error keeps the Jenkins exception message. Console
-output stays in Jenkins. If collection is unavailable or incomplete,
-`stage_results_error` records that gap and any collected stages are retained.
-Existing artifacts without stage information remain valid.
+message is unavailable, the error keeps the short Jenkins exception message.
+When the exception message is unavailable, the error uses a fixed fallback.
+A failed step lookup records a gap in `stage_results_error` and collection
+continues for later steps. Existing artifacts without stage information remain
+valid.
 
 Bundled hardware-test jobs accept `parameterDefaults` for `CI_TEST_REPO_URL`,
 `CI_TEST_REPO_BRANCH`, `DEVICE_TAG`, and `TESTAGENT_HOST`. For example, reuse the
