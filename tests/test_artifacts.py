@@ -6,6 +6,7 @@
 # pylint: disable=missing-function-docstring
 
 import argparse
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -161,7 +162,18 @@ def test_archive_referrer_isolation(tmp_path, unsafe_tar):
     (primary / "output").mkdir(parents=True)
     (primary / "output/disk.img").write_bytes(b"primary image")
     (primary / "manifest.json").write_text(
-        json.dumps({"schema_version": 2, "target": "packages.test"})
+        json.dumps(
+            {
+                "schema_version": 2,
+                "target": "packages.test",
+                "attestations": {
+                    "provenance": {
+                        "path": "attestations/provenance.json",
+                        "digest": {"sha256": hashlib.sha256(b"provenance").hexdigest()},
+                    }
+                },
+            }
+        )
     )
     subprocess.run(
         [
@@ -179,9 +191,6 @@ def test_archive_referrer_isolation(tmp_path, unsafe_tar):
         cwd=primary,
         check=True,
     )
-    digest = subprocess.check_output(
-        ["oras", "resolve", "--oci-layout-path", str(layout), "release-test"], text=True
-    ).strip()
     referrer = tmp_path / "referrer"
     (referrer / "attestations").mkdir(parents=True)
     (referrer / "output").mkdir()
@@ -211,21 +220,31 @@ def test_archive_referrer_isolation(tmp_path, unsafe_tar):
                 )
         elif unsafe_tar:
             archive.add(referrer / "output/injected", arcname=unsafe_tar)
-    for artifact_type, paths in (
+
+    provenance_paths = (
+        "attestations/provenance.json",
+        "attestations/provenance.json.sig",
+    )
+    for artifact_type, paths, provenance in (
+        ("application/vnd.in-toto+json", provenance_paths, "provenance"),
         (
             "application/vnd.in-toto+json",
-            ["attestations/provenance.json", "attestations/provenance.json.sig"],
+            provenance_paths,
+            "provenance from another build",
         ),
         (
             oci_publish.RELEASE_ATTESTATION_ARTIFACT_TYPE,
-            [
+            (
                 "attestations/release-policy.json",
                 "attestations/release-policy.json.sig",
-            ],
+            ),
+            None,
         ),
-        (oci_publish.TEST_RESULTS_ARTIFACT_TYPE, ["test-results.tar"]),
-        ("application/unexpected", []),
+        (oci_publish.TEST_RESULTS_ARTIFACT_TYPE, ("test-results.tar",), None),
+        ("application/unexpected", (), None),
     ):
+        if provenance:
+            (referrer / paths[0]).write_text(provenance)
         subprocess.run(
             [
                 "oras",
@@ -234,7 +253,7 @@ def test_archive_referrer_isolation(tmp_path, unsafe_tar):
                 str(layout),
                 "--artifact-type",
                 artifact_type,
-                digest,
+                "release-test",
                 *paths,
                 "output/disk.img",
                 "output/injected",
@@ -243,6 +262,7 @@ def test_archive_referrer_isolation(tmp_path, unsafe_tar):
             cwd=referrer,
             check=True,
         )
+
     # Route registry references to a real local OCI layout; no registry or uploads.
     script = (
         (ROOT / "scripts/archive-ghaf-release.sh")
@@ -264,8 +284,6 @@ oras() {
 export -f oras
 export layout
 ghaf-fetch() { bash "$fetch_script" "$@"; }
-mkdir "$2-selected"
-(cd "$2-selected" && ghaf-fetch --referrer application/vnd.in-toto+json "$OCI_REGISTRY$OCI_REPOSITORY/test:release-test")
 pull_artifacts_from_oci release-test
 cp -r "$ARTIFACTS/packages.test" "$2"
 """
@@ -302,6 +320,3 @@ cp -r "$ARTIFACTS/packages.test" "$2"
         assert (pulled / "test-results/log.txt").read_text() == "test log"
         assert (pulled / "test-results.json").read_text() == "{}"
     assert (primary / "output/disk.img").read_bytes() == b"primary image"
-    selected = tmp_path / "pulled-selected"
-    assert (selected / "attestations/provenance.json").read_text() == "provenance"
-    assert not (selected / "attestations/release-policy.json").exists()

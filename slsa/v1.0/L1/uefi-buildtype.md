@@ -18,10 +18,11 @@ existing provenance signing key, with a detached signature at
 `attestations/uefi-provenance.json.sig`. The target manifest records its path
 and signature metadata under `attestations.uefi_provenance`.
 
-UEFI provenance is generated only when UEFI signing succeeds and provenance is
-enabled for the target. Targets with signing disabled, no image, no UEFI signing
-request, or `provenance: false` do not produce it. The main image is signed
-separately; provenance-chain verification is not performed by the pipeline.
+An image target that requests UEFI signing requires signing keys and build
+provenance. Jenkins records the request in the target manifest and in the signed
+Nix statement. It verifies the chain after signing and fails the build before
+publication and hardware testing if verification fails. Jenkins also signs the
+main image separately.
 
 ## Inputs
 
@@ -84,3 +85,10 @@ type `application/vnd.ghaf.uefi-provenance.v1+json`. The statement layer uses
 `application/vnd.in-toto+json`. The distinct artifact type preserves existing
 consumers that discover Nix build provenance by artifact type. Local artifacts
 and release archives retain both statements under `attestations/`.
+
+The verifier checks both detached signatures against local trust, matches the
+builder and invocation, and checks the dependency on the exact Nix statement
+bytes and the matching Nix output URI and digest. The local policy authorizes
+the signer, input and UEFI key. The certificate dependency must match the
+SHA-256 of the locally configured UEFI certificate. Every consumed signer
+output must match its exact subject name and SHA-256.

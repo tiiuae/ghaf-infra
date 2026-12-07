@@ -144,23 +144,28 @@ pipeline {
       steps {
         dir(artifactSupport.controller_workdir()) {
           script {
+            def targets
             if (params.RELEASE_TARGETS_SET.contains('All targets')) {
               println('All release targets selected')
-              PIPELINE = pipelineExecution.create_pipeline(ALL_RELEASE_TARGETS, null, null, PIPELINE_OPTIONS)
+              targets = ALL_RELEASE_TARGETS
             } else if (params.RELEASE_TARGETS_SET.contains('Only laptop targets')){
               println('Only laptop release targets selected')
-              PIPELINE = pipelineExecution.create_pipeline(LAPTOP_RELEASE_TARGETS, null, null, PIPELINE_OPTIONS)
+              targets = LAPTOP_RELEASE_TARGETS
             } else if (params.RELEASE_TARGETS_SET.contains('Minimal build targets')){
               println('Minimal build targets selected')
               // Boot test only devices that have a test agent online
-              def targets = MINIMAL_BUILD_TARGETS.collect {
+              targets = MINIMAL_BUILD_TARGETS.collect {
                 def deviceTag = it.device_tag ?: it.tests[0].device_tag
                 nodesByLabel(label: deviceTag, offline: false).isEmpty() ? it + [testset: null, tests: []] : it
               }
-              PIPELINE = pipelineExecution.create_pipeline(targets, null, null, PIPELINE_OPTIONS)
             } else {
               error('Release targets pre-set was not selected')
             }
+            // CI_ENV is available after Jenkins allocates the built-in agent.
+            if (env.CI_ENV == 'vm') {
+              targets = targets.collect { it + [uefisign: false, uefisigniso: false] }
+            }
+            PIPELINE = pipelineExecution.create_pipeline(targets, null, null, PIPELINE_OPTIONS)
           }
         }
       }

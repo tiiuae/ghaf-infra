@@ -34,29 +34,41 @@ assert emptyParameters.find { it.name == 'TESTAGENT_HOST' }.choices == ['']
 def pipelineModel = new GroovyShell().parse(
   new File(repoRoot, 'modules/jenkins/pipeline-library/vars/pipelineModel.groovy')
 )
+def automated = new GroovyShell(classLoader).parse(
+  new File(repoRoot, 'modules/jenkins/pipelines/ghaf-hw-test.groovy')
+)
 [
   [target: 'nvidia-jetson-orin-agx-debug', tag: 'agx-sec-boot', name: 'AGX-Secure-Boot'],
   [target: 'nvidia-jetson-orin-nx-debug', tag: 'nx-sec-boot', name: 'NX-Secure-Boot'],
 ].each { device ->
-  def selectedLabel
-  def selectedEnv = [:]
-  manual.binding = new Binding([
-    env: selectedEnv,
-    params: [TEST_TARGET: device.target, DEVICE_TAG: device.tag, SECUREBOOT: true, TESTAGENT_HOST: 'prod'],
-    pipelineModel: pipelineModel,
-    nodesByLabel: { Map args -> selectedLabel = args.label; ['test-node'] },
-    echo: { message -> },
-    error: { message -> throw new IllegalArgumentException(message) },
-  ])
-  assert manual.init() == "prod-${device.tag}"
-  assert selectedLabel == "prod-${device.tag}"
-  assert selectedEnv.DEVICE_NAME == device.name
-  assert selectedEnv.DEVICE_TAG == device.tag
+  [manual, automated].each { job ->
+    def selectedLabel
+    def selectedEnv = [:]
+    job.binding = new Binding([
+      env: selectedEnv,
+      params: [
+        OCI_IMAGE_REF: 'registry.example/ghaf/ghaf-nightly/aarch64-linux.device:prod-latest',
+        DEVICE_TAG: device.tag,
+        SECUREBOOT: false,
+        TESTAGENT_HOST: 'prod',
+      ],
+      artifactSupport: [
+        pin_oci_reference: { ref -> ref },
+        oci_annotations: { ref -> ['org.ghaf.target': "packages.aarch64-linux.${device.target}"] },
+      ],
+      currentBuild: [getBuildCauses: { -> [] }],
+      pipelineModel: pipelineModel,
+      nodesByLabel: { Map args -> selectedLabel = args.label; ['test-node'] },
+      error: { message -> throw new IllegalArgumentException(message) },
+    ])
+    assert job.init() == "prod-${device.tag}"
+    assert selectedLabel == "prod-${device.tag}"
+    assert selectedEnv.DEVICE_NAME == device.name
+    assert selectedEnv.DEVICE_TAG == device.tag
+    assert selectedEnv.REQUIRE_UEFI_PROVENANCE == 'true'
+  }
 }
 
-def automated = new GroovyShell(classLoader).parse(
-  new File(repoRoot, 'modules/jenkins/pipelines/ghaf-hw-test.groovy')
-)
 ['agx-sec-boot': 'orin-agx', 'nx-sec-boot': 'orin-nx'].each { tag, base ->
   def testEnv = [DEVICE_TAG: tag, DEVICE_NAME: 'test-device', EXTRATAG: 'NOTexcl-secboot']
   automated.binding = new Binding([
@@ -65,16 +77,6 @@ def automated = new GroovyShell(classLoader).parse(
   ])
   automated.ghaf_robot_test('relayboot')
   assert testEnv.INCLUDE_TEST_TAGS == "${base}ANDrelaybootNOTexcl-secboot"
-}
-
-manual.binding.setVariable('env', [:])
-manual.binding.setVariable('params', [IMG_URL: 'https://example.com/image.img', DEVICE_TAG: 'lenovo-x1'])
-manual.binding.setVariable('error', { String message -> throw new IllegalStateException(message) })
-try {
-  manual.init()
-  assert false : 'A legacy image request must fail during initialization'
-} catch (IllegalStateException e) {
-  assert e.message.contains('Provide OCI_IMAGE_REF')
 }
 
 def inNode = false

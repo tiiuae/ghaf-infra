@@ -3,6 +3,7 @@
 {
   pkgs,
   certificateDirectories,
+  uefiCertificate ? null,
 }:
 let
   verify-signature = pkgs.writeShellApplication {
@@ -25,10 +26,12 @@ let
     ];
     text = builtins.readFile ./ghaf-fetch.sh;
   };
+  policy-checker = pkgs.callPackage ../pkgs/policy-checker {
+    inherit verify-signature uefiCertificate;
+  };
 in
 {
-  inherit verify-signature ghaf-fetch;
-  policy-checker = pkgs.callPackage ../pkgs/policy-checker { inherit verify-signature; };
+  inherit verify-signature ghaf-fetch policy-checker;
   archive-ghaf-release = pkgs.writeShellApplication {
     name = "archive-ghaf-release";
     runtimeInputs =
@@ -44,6 +47,7 @@ in
       ++ [
         ghaf-fetch
         verify-signature
+        policy-checker
       ];
     text = builtins.readFile ./archive-ghaf-release.sh;
   };

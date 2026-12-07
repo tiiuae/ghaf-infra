@@ -244,7 +244,6 @@ pipeline {
                 target: customGhafTarget,
                 uefisign: params.UEFISIGN,
                 testset: null,
-                provenance: false,
               ])
             }
             if (params.CUSTOM_CLOSURE_TARGET) {

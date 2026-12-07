@@ -9,12 +9,14 @@ def loader = new GroovyClassLoader()
 loader.parseClass('@interface NonCPS {}')
 def commands = []
 def ociManifest = [:]
+def digest = 'sha256:' + 'a' * 64
 def support = new GroovyShell(loader, new Binding([
   error: { String message -> throw new IllegalArgumentException(message) },
   readJSON: { Map args -> new JsonSlurper().parseText(args.text) },
   sh: { args ->
     def command = args instanceof Map ? args.script : args
     commands << command.toString()
+    if (command.startsWith('oras resolve')) return digest
     command.startsWith('oras manifest fetch') ? JsonOutput.toJson([content: ociManifest]) : ''
   },
 ])).parse(new File(repoRoot, 'modules/jenkins/pipeline-library/vars/artifactSupport.groovy'))
@@ -27,6 +29,8 @@ def expectFailure(String messagePart, Closure body) {
     assert e.message.contains(messagePart) : e.message
   }
 }
+
+assert support.pin_oci_reference('registry:5000/ghaf/test:tag') == "registry:5000/ghaf/test@${digest}"
 
 ['v1', 'v2'].each { version ->
   ociManifest = [config: [mediaType: "application/vnd.ghaf.manifest.${version}+json", digest: 'sha256:1234']]

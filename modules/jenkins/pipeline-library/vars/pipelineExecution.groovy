@@ -41,14 +41,16 @@ private def run_optional_stage(boolean enabled, String stageName, Closure body) 
 
 private def signature_entry(Map ctx, String path) { [path: path, signing_key: ctx.uri] }
 
-private def find_main_image(String directory, String preferred = null) {
+private def find_main_image(String outputPath, String preferred = null, boolean singleFile = false) {
   if (preferred) {
     if (preferred.startsWith('/') || preferred.tokenize('/').contains('..')) error("Main image path must stay within the output directory")
-    if (sh(script: "test -f ${artifactSupport.shell_quote("${directory}/${preferred}")}", returnStatus: true) != 0) error("Main image '${preferred}' not found in '${directory}'")
+    def preferredExists = singleFile ? preferred == artifactSupport.path_basename(outputPath) :
+      sh(script: "test -f ${artifactSupport.shell_quote("${outputPath}/${preferred}")}", returnStatus: true) == 0
+    if (!preferredExists) error("Main image '${preferred}' not found in '${outputPath}'")
     return preferred
   }
   def candidates = sh(
-    script: "find -L ${artifactSupport.shell_quote(directory)} -type f -regextype posix-extended -regex '.*\\.(img|raw|iso)(\\.zst)?' -printf '%P\\0'",
+    script: "find -L ${artifactSupport.shell_quote(outputPath)} -type f -regextype posix-extended -regex '.*\\.(img|raw|iso)(\\.zst)?' -printf '${singleFile ? '%f' : '%P'}\\0'",
     returnStdout: true
   ).split('\u0000').findAll { it }
   def depth = -1
@@ -57,8 +59,8 @@ private def find_main_image(String directory, String preferred = null) {
     if (depth < 0 || candidate_depth < depth) depth = candidate_depth
   }
   def images = candidates.findAll { it.count('/') == depth }
-  if (images.isEmpty()) error("No main image found in '${directory}'")
-  if (images.size() != 1) error("Ambiguous main image in '${directory}': ${images.sort().join(', ')}; set 'image_path' in the target config")
+  if (images.isEmpty()) error("No main image found in '${outputPath}'")
+  if (images.size() != 1) error("Ambiguous main image in '${outputPath}': ${images.sort().join(', ')}; set 'image_path' in the target config")
   return images[0]
 }
 
@@ -185,6 +187,10 @@ def create_pipeline(
     def is_orin_target = build_target_name.contains('nvidia-jetson-orin')
     def is_sysupdate_target = target_config.sysupdate
     def normalized_test_runs = target_config.test_runs
+    if (target_config.uefi_sign_requested &&
+        (target_config.no_image || !signing_possible || !target_config.provenance_requested)) {
+      error("UEFI signing for ${build_shortname} requires an image output, signing keys and provenance")
+    }
     if ((!registry_publish_enabled || !target_config.publish_oci) && normalized_test_runs.any { it.initial_status != 'SKIPPED' }) {
       error('Hardware tests require services.ghaf-jenkins.registry.enable and publish_oci')
     }
@@ -195,6 +201,7 @@ def create_pipeline(
       target: build_target_name,
       source: [repository: target_repo, revision: target_commit, flake_ref: target_flake_ref],
       output: [path: 'output'],
+      uefi_sign_requested: target_config.uefi_sign_requested,
       attestations: [:],
     ]
     def build_times = [:]
@@ -295,12 +302,26 @@ def create_pipeline(
             target_config.provenance_requested,
             "Provenance ${build_shortname}"
           ) {
+            def internal_params = [:]
+            if (!target_config.uefi_sign_requested && !target_config.no_image && !is_sysupdate_target) {
+              def unsigned_output = artifactSupport.run_cmd("readlink -f '${output}/unsigned-output'")
+              def single_file = sh(script: "test -f ${artifactSupport.shell_quote(unsigned_output)}", returnStatus: true) == 0
+              def image_path = find_main_image(unsigned_output, target_config.image_path, single_file)
+              def image_file = single_file ? unsigned_output : "${unsigned_output}/${image_path}"
+              manifest.image = [path: "output/${image_path}"]
+              internal_params.flash_image = [
+                path: image_path,
+                digest: [sha256: artifactSupport.sha256(image_file)],
+              ]
+            }
             def ext_params = """
               {
                 "target": {
                   "name": "${build_target_name}",
-                  "repository": "${target_repo}",
-                  "ref": "${target_commit}"
+                  "repository": ${JsonOutput.toJson(target_repo)},
+                  "ref": "${target_commit}",
+                  "uefi_sign_requested": ${target_config.uefi_sign_requested},
+                  "sysupdate": ${is_sysupdate_target}
                 },
                 "workflow": {
                   "name": "${host_name}",
@@ -318,7 +339,8 @@ def create_pipeline(
               "PROVENANCE_INVOCATION_ID=${env.BUILD_URL}",
               "PROVENANCE_TIMESTAMP_BEGIN=${build_times.ts_begin}",
               "PROVENANCE_TIMESTAMP_FINISHED=${build_times.ts_finished}",
-              "PROVENANCE_EXTERNAL_PARAMS=${ext_params}"
+              "PROVENANCE_EXTERNAL_PARAMS=${ext_params}",
+              "PROVENANCE_INTERNAL_PARAMS=${JsonOutput.toJson(internal_params)}"
             ]) {
               sh "mkdir -v -p ${output}/attestations"
               retry(5) {
@@ -378,26 +400,6 @@ def create_pipeline(
           }
         }
         run_optional_stage(
-          ci_env == "release" && !target_config.no_image && target_config.provenance_requested,
-          "Provenance policy ${build_shortname}"
-        ) {
-          def policy_status = sh(
-            script: """
-            policy-checker '${output}/attestations/provenance.json' \
-              --sig '${output}/attestations/provenance.json.sig' \
-              --signing-key '${manifest.attestations.provenance.signature.signing_key}' \
-              --policy /etc/jenkins/provenance-trust-policy.yaml
-            """,
-            returnStatus: true
-          )
-          provenance_policy_passed = policy_status == 0
-          write_test_results([])
-          if (!provenance_policy_passed) {
-            provenance_policy_failure = "Provenance trust policy failed for ${build_shortname}"
-            echo(provenance_policy_failure)
-          }
-        }
-        run_optional_stage(
           !target_config.no_image && signing_possible && target_config.uefi_sign_requested,
           "Sign (UEFI) ${build_shortname}"
         ) {
@@ -442,10 +444,7 @@ def create_pipeline(
                 returnStdout: true
               )
               uefi_signing.subjects = signer_outputs.split('\u0000').findAll { it }.collect { path ->
-                def digest = artifactSupport.run_cmd(
-                  "sha256sum < ${artifactSupport.shell_quote("${tmpdir}/${path}")}"
-                ).tokenize()[0]
-                [name: path, digest: [sha256: digest]]
+                [name: path, digest: [sha256: artifactSupport.sha256("${tmpdir}/${path}")]]
               }
             }
 
@@ -515,9 +514,6 @@ def create_pipeline(
           if (!unsigned_subject?.digest) {
             error("Build provenance does not identify unsigned output '${unsigned_output}'")
           }
-          def sha256 = { String path ->
-            artifactSupport.run_cmd("sha256sum < ${artifactSupport.shell_quote(path)}").tokenize()[0]
-          }
           def uefi_provenance = [
             _type: 'https://in-toto.io/Statement/v1',
             subject: uefi_signing.subjects,
@@ -531,12 +527,12 @@ def create_pipeline(
                   unsigned_subject,
                   [
                     uri: manifest.attestations.provenance.path,
-                    digest: [sha256: sha256("${output}/${manifest.attestations.provenance.path}")],
+                    digest: [sha256: artifactSupport.sha256("${output}/${manifest.attestations.provenance.path}")],
                   ],
-                  [uri: uefi_signing.signer_path, digest: [sha256: sha256(uefi_signing.signer_path)]],
+                  [uri: uefi_signing.signer_path, digest: [sha256: artifactSupport.sha256(uefi_signing.signer_path)]],
                   [
                     uri: env.JENKINS_UEFI_CERTIFICATE_FILE,
-                    digest: [sha256: sha256(env.JENKINS_UEFI_CERTIFICATE_FILE)],
+                    digest: [sha256: artifactSupport.sha256(env.JENKINS_UEFI_CERTIFICATE_FILE)],
                   ],
                 ],
               ],
@@ -576,7 +572,7 @@ def create_pipeline(
               fi
             """
           }
-          if (!target_config.no_image && !is_sysupdate_target) {
+          if (!target_config.no_image && !is_sysupdate_target && !manifest.image) {
             def image_hint = target_config.image_path
             if (image_hint && uefi_signing.finished_on) {
               def signed_image = "signed_${artifactSupport.path_basename(image_hint)}"
@@ -604,12 +600,44 @@ def create_pipeline(
           }
         }
         stage("Write manifest ${build_shortname}") {
+          manifest.attestations.values().each { attestation ->
+            attestation.digest = [sha256: artifactSupport.sha256("${output}/${attestation.path}")]
+          }
           write_manifest()
 
           artifactSupport.append_to_build_description(artifacts_href, true)
           if (registry_publish_enabled && target_config.publish_oci) {
             artifactSupport.append_to_build_description("OCI Tag: ${pipelineModel.html_escape(immutable_tag)}", true)
           }
+        }
+        run_optional_stage(
+          !target_config.no_image && target_config.provenance_requested &&
+            (ci_env == 'release' || target_config.uefi_sign_requested),
+          "Provenance policy ${build_shortname}"
+        ) {
+          if (target_config.uefi_sign_requested) {
+            sh """
+              policy-checker uefi '${output}' --require-uefi --fresh \
+                --policy /etc/jenkins/provenance-trust-policy.yaml
+            """
+            provenance_policy_passed = true
+          } else {
+            def policy_status = sh(
+              script: """
+                policy-checker '${output}/attestations/provenance.json' \
+                  --sig '${output}/attestations/provenance.json.sig' \
+                  --signing-key '${manifest.attestations.provenance.signature.signing_key}' \
+                  --policy /etc/jenkins/provenance-trust-policy.yaml
+              """,
+              returnStatus: true
+            )
+            provenance_policy_passed = policy_status == 0
+            if (!provenance_policy_passed) {
+              provenance_policy_failure = "Provenance trust policy failed for ${build_shortname}"
+              echo(provenance_policy_failure)
+            }
+          }
+          write_test_results([])
         }
         run_optional_stage(
           registry_publish_enabled && target_config.publish_oci,

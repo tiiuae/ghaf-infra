@@ -12,16 +12,23 @@ def run_cmd(String cmd) {
   return sh(script: cmd, returnStdout: true).trim()
 }
 
-def oci_annotations(String reference) {
-  return readJSON(
-    text: run_cmd("oras manifest fetch --format json '${reference}'")
-  ).content?.annotations ?: [:]
+def sha256(String path) {
+  return run_cmd("sha256sum < ${shell_quote(path)}").tokenize()[0]
 }
 
-def oras_pull_json(String reference, String outputDir) {
+def pin_oci_reference(String reference) {
+  def parsed = parse_oci_reference(reference)
+  def digest = parsed.digest ?: run_cmd("oras resolve ${shell_quote(reference)}")
+  if (!(digest ==~ /sha256:[0-9a-f]{64}/)) {
+    error("Unable to pin OCI reference '${reference}' to a SHA-256 digest")
+  }
+  return "${parsed.repository}@${digest}"
+}
+
+def oci_annotations(String reference) {
   return readJSON(
-    text: run_cmd("oras pull --format json -o '${outputDir}' '${reference}'")
-  )
+    text: run_cmd("oras manifest fetch --format json ${shell_quote(reference)}")
+  ).content?.annotations ?: [:]
 }
 
 def fetch_build_manifest(String reference, String outputDir) {
@@ -62,12 +69,6 @@ def downloaded_file(String directory, String path) {
     error("Artifact must be a regular file within the download directory: '${path}'")
   }
   return file
-}
-
-@NonCPS
-def find_oci_pull_file(Map pullResult, String mediaType) {
-  def file = pullResult.files?.find { it.mediaType == mediaType }
-  return file?.path
 }
 
 @NonCPS

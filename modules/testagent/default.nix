@@ -15,6 +15,7 @@ let
     inputs.robot-framework.packages.${pkgs.stdenv.hostPlatform.system}.ghaf-robot
     cfg.verificationTools.policy-checker
     cfg.verificationTools.verify-signature
+    cfg.verificationTools.ghaf-fetch
   ]
   ++
     lib.optional cfg.tooling.jetson.enable

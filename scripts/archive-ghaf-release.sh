@@ -28,6 +28,7 @@ OCI_REGISTRY="${OCI_REGISTRY:=registry.vedenemo.dev}"
 OCI_REPOSITORY="${OCI_REPOSITORY:=/${OCI_NAMESPACE:-ghaf}/ghaf-release-candidate}"
 REQUIRE_RELEASE_ATTESTATION="${REQUIRE_RELEASE_ATTESTATION:=true}"
 RELEASE_POLICY_FILE="${RELEASE_POLICY_FILE:-/etc/jenkins/release-policy.yaml}"
+PROVENANCE_POLICY_FILE="${PROVENANCE_POLICY_FILE:-/etc/jenkins/provenance-trust-policy.yaml}"
 
 release_targets=(
   "packages.aarch64-linux.nvidia-jetson-orin-agx-debug"
@@ -49,6 +50,7 @@ Archive Ghaf release to a permanent storage.
 Assumes storage credentials are exported in environment variables ACCESS_KEY and SECRET_KEY.
 STORAGE_URL and STORAGE_REGION may be overridden for another Hetzner region.
 RELEASE_POLICY_FILE selects the trusted local policy (default: /etc/jenkins/release-policy.yaml).
+PROVENANCE_POLICY_FILE selects the provenance trust policy (default: /etc/jenkins/provenance-trust-policy.yaml).
 
 
 Options:
@@ -237,6 +239,8 @@ verify_signatures() {
     print_err "  signature: $prov_sig"
     exit 1
   fi
+  policy-checker uefi "$dir" --policy "$PROVENANCE_POLICY_FILE" \
+    --release-policy "$RELEASE_POLICY_FILE" --release-target "$2"
   verify_release_attestation "$dir"
 }
 
@@ -363,10 +367,18 @@ pull_artifacts_from_oci() {
       print_err "unexpected attestation or test-result directory in primary artifact"
       exit 1
     fi
-    while read -r artifact_type referrer_files; do
+    while read -r role artifact_type referrer_files; do
       read -r -a referrer_paths <<<"$referrer_files"
+      layer_args=()
+      if [[ $role != - ]] && jq -e '.schema_version == 2' "$manifest" >/dev/null; then
+        if ! jq -e --arg role "$role" '.attestations[$role] != null' "$manifest" >/dev/null; then
+          continue
+        fi
+        layer_digest=$(jq -er --arg role "$role" '.attestations[$role].digest.sha256' "$manifest")
+        layer_args=(--layer-digest "sha256:$layer_digest")
+      fi
       referrer_dir=$(mktemp -d "$TMPDIR/referrer.XXXXXX")
-      (cd "$referrer_dir" && ghaf-fetch --referrer "$artifact_type" "$resolved_reference")
+      (cd "$referrer_dir" && ghaf-fetch --referrer "$artifact_type" "${layer_args[@]}" "$resolved_reference")
       [[ -n $(find "$referrer_dir" -mindepth 1 -print -quit) ]] || continue
       if [[ $artifact_type == application/vnd.ghaf.test-results.v1 ]]; then
         if [[ ! -f "$referrer_dir/test-results.tar" || -L "$referrer_dir/test-results.tar" ]]; then
@@ -392,14 +404,14 @@ pull_artifacts_from_oci() {
         cp -rT -- "$referrer_dir/$path" "$target_dir/$path"
       done
     done <<'REFERRERS'
-application/vnd.in-toto+json attestations/provenance.json attestations/provenance.json.sig
-application/vnd.ghaf.uefi-provenance.v1+json attestations/uefi-provenance.json attestations/uefi-provenance.json.sig
-application/vnd.dev.sigstore.bundle.v0.3+json attestations/source-vsa.sigstore.json
-application/vnd.cyclonedx+json attestations/sbom.cdx.json
-application/spdx+json attestations/sbom.spdx.json
-text/csv attestations/sbom.csv
-application/vnd.ghaf.release-attestation.v1+json attestations/release-policy.json attestations/release-policy.json.sig
-application/vnd.ghaf.test-results.v1 test-results test-results.json
+provenance application/vnd.in-toto+json attestations/provenance.json attestations/provenance.json.sig
+uefi_provenance application/vnd.ghaf.uefi-provenance.v1+json attestations/uefi-provenance.json attestations/uefi-provenance.json.sig
+source_vsa application/vnd.dev.sigstore.bundle.v0.3+json attestations/source-vsa.sigstore.json
+sbom_cyclonedx application/vnd.cyclonedx+json attestations/sbom.cdx.json
+sbom_spdx application/spdx+json attestations/sbom.spdx.json
+sbom_csv text/csv attestations/sbom.csv
+- application/vnd.ghaf.release-attestation.v1+json attestations/release-policy.json attestations/release-policy.json.sig
+- application/vnd.ghaf.test-results.v1 test-results test-results.json
 REFERRERS
     printf '%s\n' "$resolved_reference" >"$target_dir/oci-reference"
     pulled_targets=$((pulled_targets + 1))
@@ -454,7 +466,7 @@ prepare_artifacts() {
     fi
 
     # verify signatures
-    verify_signatures "$dir"
+    verify_signatures "$dir" "$target_name"
 
     mkdir -p "$TMPDIR/$target_name"
     ln -s "$manifest" "$TMPDIR/$target_name/manifest.json"
@@ -542,6 +554,7 @@ main() {
   exit_unless_command_exists tree
   exit_unless_command_exists jq
   exit_unless_command_exists yq
+  exit_unless_command_exists policy-checker
   release_signing_keys=$(yq -o=json '.signing_keys' "$RELEASE_POLICY_FILE")
 
   # Prepare the release archive from artifacts
