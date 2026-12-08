@@ -14,7 +14,7 @@ private def get_test_conf_property(String file_path, String device, String prope
 def extra_tag_suffix(String target, String deviceTag) {
   def filters = []
   if (target.contains("lenovo-x1") || target.contains("darp11-b")) {
-    filters.add(target.contains("storeDisk") ? 'NOTexcl-storeDisk' : 'NOTstoreDisk-only')
+    filters.add(target.contains("storeDisk") ? 'NOTexcl-storedisk' : 'NOTstoredisk-only')
     filters.add(target.contains("installer") ? 'NOTexcl-installer' : 'NOTinstaller-only')
   }
   if (target.contains("lenovo-x1")) {
