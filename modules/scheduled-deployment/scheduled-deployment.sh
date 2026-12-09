@@ -189,7 +189,7 @@ if [[ -f $state/hold ]]; then
 fi
 # A manual deployment during the build must not be overwritten.
 if [[ $(readlink -e /run/current-system) != "$previous" ||
-$(readlink -e /nix/var/nix/profiles/system) != "$staged_system" ]]; then
+  $(readlink -e /nix/var/nix/profiles/system) != "$staged_system" ]]; then
   finish held configuration_changed
 fi
 failed_units=$(systemctl --failed --no-legend --plain)
