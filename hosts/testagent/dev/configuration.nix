@@ -114,6 +114,7 @@
           recovery_relay_number = 2;
           device_ip_address = "172.18.16.61";
           socket_ip_address = "NONE";
+          rpi_ip_address = "172.18.16.38";
           plug_type = "NONE";
           switch_bot = "NONE";
           usbhub_serial = "0xEE92E4FD";
