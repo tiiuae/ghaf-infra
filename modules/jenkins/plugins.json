@@ -127,15 +127,15 @@
   },
   {
     "name": "config-file-provider",
-    "version": "1015.v4567853b_8df9",
-    "url": "https://updates.jenkins.io/download/plugins/config-file-provider/1015.v4567853b_8df9/config-file-provider.hpi",
-    "sha256": "0f3s1f2rsizgib83l7infal095ywviqnj4wc67a8l67i4ahjxb80"
+    "version": "1016.v45ec4d9795b_c",
+    "url": "https://updates.jenkins.io/download/plugins/config-file-provider/1016.v45ec4d9795b_c/config-file-provider.hpi",
+    "sha256": "0rbmqgy0wn1z87d58x9idwlaa33f400cvjzkykzkhayhxafvni2g"
   },
   {
     "name": "configuration-as-code",
-    "version": "2153.v419360f1db_66",
-    "url": "https://updates.jenkins.io/download/plugins/configuration-as-code/2153.v419360f1db_66/configuration-as-code.hpi",
-    "sha256": "0xgmz6qvja9zlzzbpj88ddg4061l45k63s7202xsbfd5iblq7i03"
+    "version": "2158.v19094c26f825",
+    "url": "https://updates.jenkins.io/download/plugins/configuration-as-code/2158.v19094c26f825/configuration-as-code.hpi",
+    "sha256": "0f6hn2ya1wxvigi0l4vdrxf05i0mi5s5nv7hvhd161cpdydf2sr1"
   },
   {
     "name": "configuration-as-code-groovy",
@@ -175,9 +175,9 @@
   },
   {
     "name": "durable-task",
-    "version": "686.v80ff80875b_82",
-    "url": "https://updates.jenkins.io/download/plugins/durable-task/686.v80ff80875b_82/durable-task.hpi",
-    "sha256": "1yld4wwyjxyjx1psbsxcp06jc7ps0vl0f0sf9qdf0kkqwlpbjnqz"
+    "version": "691.v5cfa_3c3da_a_03",
+    "url": "https://updates.jenkins.io/download/plugins/durable-task/691.v5cfa_3c3da_a_03/durable-task.hpi",
+    "sha256": "1hawq1sx87zhw2792gyryzac0jw3454xsanqppp8rzl1gv64xca3"
   },
   {
     "name": "echarts-api",
@@ -193,9 +193,9 @@
   },
   {
     "name": "email-ext",
-    "version": "2038.v7b_8817a_499d9",
-    "url": "https://updates.jenkins.io/download/plugins/email-ext/2038.v7b_8817a_499d9/email-ext.hpi",
-    "sha256": "0zfl5fzbpa9ag6jwf3j3hajg64bz3n364ml5nmk17g1p8ni4k385"
+    "version": "2038.2044.v80df5262e03a_",
+    "url": "https://updates.jenkins.io/download/plugins/email-ext/2038.2044.v80df5262e03a_/email-ext.hpi",
+    "sha256": "193qaylqbvn03wdgsj4wlr3qgxy794cpdpg5q43qzprid7d2ryni"
   },
   {
     "name": "favorite",
@@ -211,15 +211,15 @@
   },
   {
     "name": "git",
-    "version": "5.11.0",
-    "url": "https://updates.jenkins.io/download/plugins/git/5.11.0/git.hpi",
-    "sha256": "1xhqv1nr2nky5s5h1kdxjiw734qfayvbjz0dpl8a4v2ynsmkjimz"
+    "version": "5.11.1",
+    "url": "https://updates.jenkins.io/download/plugins/git/5.11.1/git.hpi",
+    "sha256": "03gldlfas47kpz874gfdc0aw0c60nqdyfb8jspb3bgvvjqnxgmxr"
   },
   {
     "name": "git-client",
-    "version": "6.7.1",
-    "url": "https://updates.jenkins.io/download/plugins/git-client/6.7.1/git-client.hpi",
-    "sha256": "0hdlc2nkk9f9dl4q9cshz8xjiim06wxycxc5kfb6fdk81240069x"
+    "version": "6.7.2",
+    "url": "https://updates.jenkins.io/download/plugins/git-client/6.7.2/git-client.hpi",
+    "sha256": "0788x6x4injcwjgxmkn0fm9vgp94a93gsnqxgbq2krp5a7nrybs9"
   },
   {
     "name": "git-server",
@@ -241,9 +241,9 @@
   },
   {
     "name": "github-branch-source",
-    "version": "1988.v87ea_66346560",
-    "url": "https://updates.jenkins.io/download/plugins/github-branch-source/1988.v87ea_66346560/github-branch-source.hpi",
-    "sha256": "0ifrmmw7h9yik3bkxibpnlwpn48bwc9vxvdxnl0ci7cb6yj73ig9"
+    "version": "1989.v8b_98b_d4859b_7",
+    "url": "https://updates.jenkins.io/download/plugins/github-branch-source/1989.v8b_98b_d4859b_7/github-branch-source.hpi",
+    "sha256": "1cazwjwmg3dg5333mjlpvipp2ccic6wxphz934h81dw0kz6xl8wp"
   },
   {
     "name": "github-pullrequest",
@@ -499,9 +499,9 @@
   },
   {
     "name": "pipeline-input-step",
-    "version": "568.v0c9db_2652741",
-    "url": "https://updates.jenkins.io/download/plugins/pipeline-input-step/568.v0c9db_2652741/pipeline-input-step.hpi",
-    "sha256": "0jv9qx0vlfwvv1w9xzw5xgngv1yn8xml3l9kgrgzhm5jrjyb7fqw"
+    "version": "569.v0f8e151653c2",
+    "url": "https://updates.jenkins.io/download/plugins/pipeline-input-step/569.v0f8e151653c2/pipeline-input-step.hpi",
+    "sha256": "03nfwd1r4zv5s7ymv7aizg9njmmr515jgrxw8fi0mqbjjwdj49in"
   },
   {
     "name": "pipeline-milestone-step",

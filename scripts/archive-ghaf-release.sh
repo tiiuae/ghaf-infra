@@ -384,7 +384,7 @@ pull_artifacts_from_oci() {
       for path in "${referrer_paths[@]}"; do
         [[ -e "$referrer_dir/$path" || -L "$referrer_dir/$path" ]] || continue
         if [[ -L "$referrer_dir/$path" || $(realpath "$referrer_dir/$path") != "$referrer_dir/"* ||
-        ($path != test-results && ! -f "$referrer_dir/$path") ]]; then
+          ($path != test-results && ! -f "$referrer_dir/$path") ]]; then
           print_err "invalid referrer path: $path"
           exit 1
         fi
