@@ -18,6 +18,11 @@ def pipelineParameters(List agentHosts, String defaultRepoUrl) {
     string(name: 'GITREF', defaultValue: 'main', description: 'Ghaf git reference (Commit/Branch/Tag)'),
     string(name: 'TESTSET', defaultValue: null, description: 'By default tests are skipped. To run hw-tests, define the target testset here; e.g.: _relayboot_, _relayboot_bat_, _relayboot_pre-merge_, etc.)'),
     string(
+      name: 'CUSTOM_CLOSURE_TARGET',
+      defaultValue: '',
+      description: 'Custom Orin flash closure target ending with -closure. Publishes the complete output to OCI when enabled. UEFI signing, TESTSET, and flash execution do not apply.'
+    ),
+    string(
       name: 'CUSTOM_ORIN_FLASH_SCRIPT',
       defaultValue: '',
       description: 'Custom Orin AGX or NX flash script target ending with -flash-script or -flash-qspi. TESTSET is not supported for custom targets.'
@@ -218,6 +223,7 @@ pipeline {
                 [ target: "packages.x86_64-linux.intel-laptop-low-mem-debug-installer", uefisigniso: params.UEFISIGN, testset: null ])
             }
             [
+              CUSTOM_CLOSURE_TARGET: params.CUSTOM_CLOSURE_TARGET,
               CUSTOM_ORIN_FLASH_SCRIPT: params.CUSTOM_ORIN_FLASH_SCRIPT,
               CUSTOM_GHAF_TARGET: params.CUSTOM_GHAF_TARGET,
             ].each { parameter, target ->
@@ -237,6 +243,18 @@ pipeline {
               TARGETS.push([
                 target: customGhafTarget,
                 uefisign: params.UEFISIGN,
+                testset: null,
+                provenance: false,
+              ])
+            }
+            if (params.CUSTOM_CLOSURE_TARGET) {
+              if (!params.CUSTOM_CLOSURE_TARGET.endsWith('-closure')) {
+                error("CUSTOM_CLOSURE_TARGET must end with '-closure'")
+              }
+              TARGETS.push([
+                target: params.CUSTOM_CLOSURE_TARGET,
+                no_image: true,
+                publish_oci: true,
                 testset: null,
                 provenance: false,
               ])

@@ -179,6 +179,18 @@ def normalizedDocBuild = pipelineModel.normalize_build_config([
 
 assert normalizedDocBuild.tests.isEmpty()
 
+[
+  [config: [:], expected: true],
+  [config: [no_image: true], expected: false],
+  [config: [no_image: true, publish_oci: true], expected: true],
+  [config: [publish_oci: false], expected: false],
+].each { example ->
+  def build = pipelineModel.normalize_build_config(
+    [target: sampleTestTarget] + example.config, true, 'prod', 'prod'
+  )
+  assert build.publish_oci == example.expected
+}
+
 def normalizedVmBuild = pipelineModel.normalize_build_config([
   target: 'packages.x86_64-linux.system76-darp11-b-debug',
   testset: sampleTestset,
