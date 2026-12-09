@@ -335,9 +335,27 @@ are described by that OTA manifest, without repeating them in the CI manifest.
 Sysupdate publishing retains the OTA layout: the OTA manifest is the OCI config,
 and its signature and payloads are layers. The CI manifest is not published there.
 The `no_image: true` target option disables image selection, UEFI signing,
-image signatures, hardware tests, and registry publishing. It cannot be combined
-with `image_path`. The output is still collected. Sysupdate targets cannot set
-`image_path` or tests.
+image signatures, and hardware tests. It cannot be combined with `image_path`.
+The output is still collected. Sysupdate targets cannot set `image_path` or tests.
+
+The independent `publish_oci` target option defaults to `!no_image`, preserving
+publishing for image and sysupdate targets and opting other packages out by
+default. Set `no_image: true, publish_oci: true` to publish a package without an
+image, or `publish_oci: false` to disable publishing for an image target. The
+global registry setting must also be enabled. Test-result referrers and release
+attestations are only published when the target is published. Existing release
+policy checks still exclude `no_image` targets.
+
+In `ghaf-manual`, use `CUSTOM_CLOSURE_TARGET` for Orin flash closure packages.
+The target must end with `-closure`, for example
+`packages.x86_64-linux.nvidia-jetson-orin-nx-debug-from-x86_64-flash-qspi-closure`.
+This sets `no_image: true, publish_oci: true, provenance: false` and skips hardware
+tests and UEFI signing for that target. The complete output, including
+`flash-closure.tar.gz` and `launcher.sh`, is published together. Download it with
+`nix run .#ghaf-fetch -- --primary <OCI-reference>`, run it with
+`bash output/launcher.sh` (launcher.sh loses its executable bit in publishing).
+Use `CUSTOM_GHAF_TARGET` for images and `CUSTOM_ORIN_FLASH_SCRIPT` for scripts used
+by Orin flash execution.
 
 Output links must resolve within the Nix store or the target's staging directory.
 Dangling links, cycles, and special files fail validation before collection or

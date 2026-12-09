@@ -695,6 +695,7 @@ def normalize_build_config(
   def normalized = shallow_copy_map(targetConfig)
   normalized.shortname = short_target_name(targetName)
   normalized.no_image = normalized.get('no_image', false)
+  normalized.publish_oci = normalized.get('publish_oci', !normalized.no_image)
   if (normalized.no_image && normalized.image_path) {
     fail("Invalid config for '${targetName}': no_image and image_path are mutually exclusive")
   }

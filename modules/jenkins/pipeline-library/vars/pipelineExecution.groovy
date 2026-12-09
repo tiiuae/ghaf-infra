@@ -67,6 +67,12 @@ def create_pipeline(
   String testagent_host = null,
   String target_flake_ref = null,
   Map options = [:]) {
+  def seen_targets = [] as Set
+  targets.each { target_config ->
+    if (!seen_targets.add(target_config.target)) {
+      error("Duplicate build target '${target_config.target}'. Select each target only once.")
+    }
+  }
   def pipeline = [:]
   def stamp = artifactSupport.run_cmd('date +"%Y%m%d_%H%M%S%3N"')
   def target_commit = artifactSupport.run_cmd('git rev-parse HEAD')
@@ -179,8 +185,8 @@ def create_pipeline(
     def is_orin_target = build_target_name.contains('nvidia-jetson-orin')
     def is_sysupdate_target = target_config.sysupdate
     def normalized_test_runs = target_config.test_runs
-    if (!registry_publish_enabled && normalized_test_runs.any { it.initial_status != 'SKIPPED' }) {
-      error('Hardware tests require services.ghaf-jenkins.registry.enable')
+    if ((!registry_publish_enabled || !target_config.publish_oci) && normalized_test_runs.any { it.initial_status != 'SKIPPED' }) {
+      error('Hardware tests require services.ghaf-jenkins.registry.enable and publish_oci')
     }
     def output = "${artifacts_local_dir}/${build_target_name}"
 
@@ -601,12 +607,12 @@ def create_pipeline(
           write_manifest()
 
           artifactSupport.append_to_build_description(artifacts_href, true)
-          if (registry_publish_enabled && !target_config.no_image) {
+          if (registry_publish_enabled && target_config.publish_oci) {
             artifactSupport.append_to_build_description("OCI Tag: ${pipelineModel.html_escape(immutable_tag)}", true)
           }
         }
         run_optional_stage(
-          registry_publish_enabled && !target_config.no_image,
+          registry_publish_enabled && target_config.publish_oci,
           "Publish OCI ${build_shortname}"
         ) {
           withCredentials([string(credentialsId: 'oci_registry_password', variable: 'OCI_PASSWORD')]) {
@@ -739,7 +745,7 @@ def create_pipeline(
                 }
               }
               write_test_results(finalTestEntries)
-              if (registry_publish_enabled && ci_env != "vm" && tests_completed) {
+              if (registry_publish_enabled && target_config.publish_oci && ci_env != "vm" && tests_completed) {
                 if (sh(
                   script: "test -d '${output}/test-results'",
                   returnStatus: true
@@ -753,7 +759,7 @@ def create_pipeline(
                       --subject-reference '${oci_result.primary.reference}'
                   """
                 }
-              } else if (registry_publish_enabled && ci_env != "vm") {
+              } else if (registry_publish_enabled && target_config.publish_oci && ci_env != "vm") {
                 echo("Skipping OCI test result publish for failed ${build_shortname} tests")
               }
             }
@@ -761,7 +767,7 @@ def create_pipeline(
         }
       }
       run_optional_stage(
-        registry_publish_enabled && ci_env == "release" && !target_config.no_image && target_config.provenance_requested,
+        registry_publish_enabled && target_config.publish_oci && ci_env == "release" && !target_config.no_image && target_config.provenance_requested,
         "Release policy ${build_shortname}"
       ) {
         artifactSupport.with_controller_workspace(ghaf_checkout) {

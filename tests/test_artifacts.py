@@ -33,11 +33,13 @@ def test_reject_unsafe_output(tmp_path, destination):
         oci_publish.output_files(output, target)
 
 
-def test_publish_round_trip_without_provenance(tmp_path, monkeypatch):
+@pytest.mark.parametrize("has_image", [True, False])
+def test_publish_round_trip_without_provenance(tmp_path, monkeypatch, has_image):
     target = tmp_path / "target"
     (target / "output/nested").mkdir(parents=True)
-    (target / "unsigned.img").write_bytes(b"image")
-    (target / "output/disk.img").symlink_to(target / "unsigned.img")
+    primary = "disk.img" if has_image else "flash-closure.tar.gz"
+    (target / "unsigned-output").write_bytes(b"payload")
+    (target / f"output/{primary}").symlink_to(target / "unsigned-output")
     (target / "output/nested/extra.txt").write_bytes(b"extra")
     (target / "manifest.json").write_text(
         json.dumps(
@@ -50,7 +52,7 @@ def test_publish_round_trip_without_provenance(tmp_path, monkeypatch):
                     "flake_ref": "ref",
                 },
                 "output": {"path": "output"},
-                "image": {"path": "output/disk.img"},
+                **({"image": {"path": f"output/{primary}"}} if has_image else {}),
                 "attestations": {},
             }
         )
@@ -80,7 +82,7 @@ def test_publish_round_trip_without_provenance(tmp_path, monkeypatch):
     subprocess.run(
         ["oras", "pull", *layout_args, "-o", str(pulled), digest], check=True
     )
-    assert (pulled / "output/disk.img").read_bytes() == b"image"
+    assert (pulled / f"output/{primary}").read_bytes() == b"payload"
     assert (pulled / "output/nested/extra.txt").read_bytes() == b"extra"
 
 
