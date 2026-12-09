@@ -21,6 +21,9 @@ let
     "wifi-password"
     "pi-login"
     "pi-pass"
+    # Power measurement 1 device
+    "pm1-login"
+    "pm1-pass"
     "fleetdm_enroll_secret"
     "fleetdm_api_token"
     "test-server-login"
