@@ -76,6 +76,7 @@
           netvm_hostname = "ghaf-1624847278";
           serial_port = "/dev/ttyOrinNXSB";
           relay_number = 2;
+          recovery_relay_number = 8;
           device_ip_address = "172.18.16.23";
           socket_ip_address = "NONE";
           plug_type = "NONE";
