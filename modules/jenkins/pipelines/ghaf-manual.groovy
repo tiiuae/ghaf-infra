@@ -305,6 +305,7 @@ pipeline {
           if (availableDeviceTag == null) {
             error("No online test agent found with any of these labels: ${deviceTags.collect { "${testAgentHost}-${it}" }.join(', ')}")
           }
+          def selectedDeviceInfo = pipelineModel.device_info(flashTarget, false, availableDeviceTag)
           lock(resource: "orin-flash-${testAgentHost}") {
             node("${testAgentHost}-${availableDeviceTag}") {
               env.ORIN_FLASH_SCRIPT_PATH = flashScriptPath
@@ -314,14 +315,14 @@ pipeline {
                 .replaceAll(/[^A-Za-z0-9_.-]/, '_')
               env.ORIN_FLASH_GCROOT = "/var/lib/jenkins/gcroots/orin-agx-flash-script-${flashGcRootTag}"
               env.ORIN_FLASH_GHAF_IMAGE_GCROOT = "/var/lib/jenkins/gcroots/orin-agx-ghaf-image-${flashGcRootTag}"
-              env.ORIN_POWER_RELAY_NAME = "relay-${deviceInfo.name}"
+              env.ORIN_POWER_RELAY_NAME = "relay-${selectedDeviceInfo.name}"
               if (deviceInfo.tag == 'orin-nx') {
                 def recoveryRelayNumber = sh(
-                  script: "jq -r '.addresses[\"${deviceInfo.name}\"].recovery_relay_number // \"NONE\"' /etc/jenkins/test_config.json",
+                  script: "jq -r '.addresses[\"${selectedDeviceInfo.name}\"].recovery_relay_number // \"NONE\"' /etc/jenkins/test_config.json",
                   returnStdout: true
                 ).trim()
                 if (!(recoveryRelayNumber ==~ /[1-4]/)) {
-                  error("Invalid or missing recovery_relay_number for ${deviceInfo.name}: '${recoveryRelayNumber}'. Configure a relay channel from 1 to 4 on the test agent.")
+                  error("Invalid or missing recovery_relay_number for ${selectedDeviceInfo.name}: '${recoveryRelayNumber}'. Configure a relay channel from 1 to 4 on the test agent.")
                 }
                 env.ORIN_RECOVERY_RELAY_NUMBER = recoveryRelayNumber
               }
