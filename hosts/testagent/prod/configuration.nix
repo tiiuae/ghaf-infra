@@ -90,8 +90,8 @@
         };
         DarterPRO = {
           inherit location;
-          device_id = "00-6c-7e-14-0c";
-          netvm_hostname = "ghaf-1820201996";
+          device_id = "00-73-2d-3f-92";
+          netvm_hostname = "ghaf-1932345234";
           serial_port = "/dev/ttyDARTER";
           device_ip_address = "172.18.16.21";
           socket_ip_address = "NONE";
