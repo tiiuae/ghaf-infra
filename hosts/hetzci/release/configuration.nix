@@ -82,7 +82,11 @@ in
       };
     };
     registry.passwordFile = config.sops.secrets.oci_registry_password.path;
-    agents.testagent-release.enable = true;
+    agents = {
+      testagent-release.enable = true;
+      uae-testagent-prod.enable = true;
+      uae-testagent2-prod.enable = true;
+    };
     jobs = {
       ghaf-hw-test = { };
       ghaf-release-candidate = { };
