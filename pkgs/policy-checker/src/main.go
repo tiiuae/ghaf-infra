@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -38,15 +39,42 @@ type SignaturePolicy struct {
 	Verify bool `json:"verify" yaml:"verify"`
 }
 
+// Signing key groups are lists, with a builder-to-list map also supported for provenance.
+type signingKeys map[string]any
+
+func (keys *signingKeys) UnmarshalYAML(decode func(any) error) error {
+	var groups map[string]yaml.RawMessage
+	if err := decode(&groups); err != nil {
+		return err
+	}
+	*keys = make(signingKeys, len(groups))
+	for group, raw := range groups {
+		var list []string
+		if err := yaml.Unmarshal(raw, &list); err == nil {
+			(*keys)[group] = list
+			continue
+		} else if group != "provenance" {
+			return fmt.Errorf("signing_keys.%s: %w", group, err)
+		}
+
+		var builders map[string][]string
+		if err := yaml.Unmarshal(raw, &builders); err != nil {
+			return fmt.Errorf("signing_keys.provenance must be a key list or a map of builders to key lists: %w", err)
+		}
+		(*keys)[group] = builders
+	}
+	return nil
+}
+
 type TrustPolicy struct {
-	SigningKeys       map[string][]string `json:"signing_keys" yaml:"signing_keys"`
-	Name              string              `json:"name" yaml:"name"`
-	URI               string              `json:"uri" yaml:"uri"`
-	Version           string              `json:"version" yaml:"version"`
-	Signature         SignaturePolicy     `json:"signature" yaml:"signature"`
-	Criteria          []Criteria          `json:"criteria" yaml:"criteria"`
-	FreshnessCriteria []Criteria          `yaml:"freshness_criteria"`
-	UEFICriteria      []Criteria          `yaml:"uefi_criteria"`
+	SigningKeys       signingKeys     `json:"signing_keys" yaml:"signing_keys"`
+	Name              string          `json:"name" yaml:"name"`
+	URI               string          `json:"uri" yaml:"uri"`
+	Version           string          `json:"version" yaml:"version"`
+	Signature         SignaturePolicy `json:"signature" yaml:"signature"`
+	Criteria          []Criteria      `json:"criteria" yaml:"criteria"`
+	FreshnessCriteria []Criteria      `yaml:"freshness_criteria"`
+	UEFICriteria      []Criteria      `yaml:"uefi_criteria"`
 }
 
 type CriterionResult struct {
@@ -108,6 +136,15 @@ func verifySignature(mode string, artifact string, signature string, signingKey 
 			message = err.Error()
 		}
 		return fmt.Errorf("verification command failed: %s", message)
+	}
+	return nil
+}
+
+func authorizeProvenanceKey(statement map[string]any, signingKey string, policy TrustPolicy) error {
+	builder := stringAt(statement, "predicate", "runDetails", "builder", "id")
+	builders, _ := policy.SigningKeys["provenance"].(map[string][]string)
+	if builder == "" || signingKey == "" || !slices.Contains(builders[builder], signingKey) {
+		return fmt.Errorf("signing_keys.provenance does not authorize signing key %q for builder %q", signingKey, builder)
 	}
 	return nil
 }
@@ -503,6 +540,11 @@ func runProvenanceAction(cmd *cli.Command) error {
 	input, err := readJSON(provenanceFile)
 	if err != nil {
 		return err
+	}
+	if _, byBuilder := config.SigningKeys["provenance"].(map[string][]string); config.Signature.Verify && byBuilder {
+		if err := authorizeProvenanceKey(input, provenanceSigningKey, config); err != nil {
+			return err
+		}
 	}
 	_, failures, err := provenanceCheck(input, provenanceSigningKey, config, true)
 	if err != nil {

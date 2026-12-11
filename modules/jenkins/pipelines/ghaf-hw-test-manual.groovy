@@ -295,7 +295,7 @@ pipeline {
           when { expression { env.OCI_IMAGE_REF } }
           steps {
             script {
-              def img_path = hwTestUtils.download_verified_image(env.OCI_IMAGE_REF, TMP_IMG_DIR, env.REQUIRE_UEFI_PROVENANCE == 'true')
+              def img_path = hwTestUtils.download_verified_image(env.OCI_IMAGE_REF, TMP_IMG_DIR, env.REQUIRE_UEFI_PROVENANCE == 'true', false)
               println "Downloaded image to workspace: ${img_path}"
               if (params.USE_LEGACY_DD_FLASH) {
                 // Uncompress for the legacy dd flashing path.

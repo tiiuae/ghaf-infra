@@ -11,11 +11,18 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/google/cel-go/cel"
 	"github.com/urfave/cli/v3"
+)
+
+var (
+	signerStorePath = regexp.MustCompile(`^/nix/store/[0-9abcdfghijklmnpqrsvwxyz]{32}-([^/]+)/bin/([^/]+)$`)
+	sha256Hex       = regexp.MustCompile(`^[0-9a-f]{64}$`)
 )
 
 func validRelativePath(path string) bool {
@@ -59,7 +66,7 @@ func verifiedAttestationDigest(dir string, attestation any) (string, error) {
 	return digest, nil
 }
 
-func verifiedStatement(dir, role string, attestation any) (map[string]any, string, error) {
+func verifiedStatement(dir, role string, attestation any, policy TrustPolicy) (map[string]any, string, error) {
 	digest, err := verifiedAttestationDigest(dir, attestation)
 	if err != nil {
 		return nil, "", fmt.Errorf("%s: %w", role, err)
@@ -84,6 +91,9 @@ func verifiedStatement(dir, role string, attestation any) (map[string]any, strin
 	if statement == nil {
 		return nil, "", fmt.Errorf("%s must be a JSON statement", role)
 	}
+	if err := authorizeProvenanceKey(statement, key, policy); err != nil {
+		return nil, "", fmt.Errorf("%s: %w", role, err)
+	}
 	return statement, digest, nil
 }
 
@@ -97,7 +107,7 @@ type bundleVerification struct {
 func verifyBundleProvenance(dir string, manifest map[string]any, policy TrustPolicy, certificate string, options bundleVerification) error {
 	attestations, _ := manifest["attestations"].(map[string]any)
 	nixEntry := attestations["provenance"]
-	nix, nixDigest, err := verifiedStatement(dir, "Nix provenance", nixEntry)
+	nix, nixDigest, err := verifiedStatement(dir, "Nix provenance", nixEntry, policy)
 	if err != nil {
 		return err
 	}
@@ -152,7 +162,7 @@ func verifyBundleProvenance(dir string, manifest map[string]any, policy TrustPol
 		return nil
 	}
 
-	uefi, _, err := verifiedStatement(dir, "UEFI provenance", uefiEntry)
+	uefi, _, err := verifiedStatement(dir, "UEFI provenance", uefiEntry, policy)
 	if err != nil {
 		return err
 	}
@@ -167,6 +177,7 @@ func verifyBundleProvenance(dir string, manifest map[string]any, policy TrustPol
 		return errors.New("trust policy must define UEFI provenance criteria")
 	}
 	uefi["nix_target"] = target
+	uefi["now"] = time.Now()
 	uefi["signing_keys"] = policy.SigningKeys
 	uefi["provenance_signing_key"] = stringAt(uefiEntry, "signature", "signing_key")
 	if _, failed, err := evaluateCriteria(uefi, policy.UEFICriteria, append(provenanceVariables(), cel.Variable("nix_target", cel.DynType))...); err != nil {
@@ -185,7 +196,7 @@ func verifyBundleProvenance(dir string, manifest map[string]any, policy TrustPol
 	if len(dependencies) != 4 {
 		return errors.New("UEFI provenance must record the Nix output, Nix provenance, signer and certificate dependencies")
 	}
-	unsigned, nixDependency, certDependency := dependencies[0], dependencies[1], dependencies[3]
+	unsigned, nixDependency, signerDependency, certDependency := dependencies[0], dependencies[1], dependencies[2], dependencies[3]
 	if stringAt(nixDependency, "uri") != stringAt(nixEntry, "path") ||
 		stringAt(nixDependency, "digest", "sha256") != nixDigest {
 		return errors.New("UEFI dependency does not match the exact verified Nix provenance")
@@ -200,6 +211,15 @@ func verifyBundleProvenance(dir string, manifest map[string]any, policy TrustPol
 			return unsignedURI == stringAt(subject, "uri") && reflect.DeepEqual(unsignedDigest, subject["digest"])
 		}) {
 		return errors.New("UEFI unsigned-output dependency does not match a Nix store subject")
+	}
+	signer := stringAt(uefiBuild, "internalParameters", "signer")
+	signerPath := stringAt(signerDependency, "uri")
+	match := signerStorePath.FindStringSubmatch(signerPath)
+	if len(match) == 0 || match[1] != signer || match[2] != signer || filepath.Clean(signerPath) != signerPath {
+		return fmt.Errorf("invalid UEFI signer dependency path %q for %q", signerPath, signer)
+	}
+	if !sha256Hex.MatchString(stringAt(signerDependency, "digest", "sha256")) {
+		return errors.New("UEFI signer dependency must record a SHA-256 digest")
 	}
 	if certificate == "" {
 		return errors.New("no local UEFI certificate configured")
@@ -299,10 +319,11 @@ func verifyReleaseProvenance(dir, target string, manifest map[string]any, releas
 	if err != nil {
 		return err
 	}
+	releaseKeys, _ := releasePolicy.SigningKeys["provenance"].([]string)
 	for role, entry := range attestations {
 		if role == "provenance" || role == "uefi_provenance" {
 			key := stringAt(entry, "signature", "signing_key")
-			if !slices.Contains(releasePolicy.SigningKeys["provenance"], key) {
+			if !slices.Contains(releaseKeys, key) {
 				return fmt.Errorf("unauthorized release signing key %q for %s", key, role)
 			}
 		} else if _, err := verifiedAttestationDigest(dir, entry); err != nil {

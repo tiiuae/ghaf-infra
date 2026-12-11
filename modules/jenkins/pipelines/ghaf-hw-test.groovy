@@ -279,7 +279,7 @@ pipeline {
         stage('Download and verify image') {
           steps {
             script {
-              def img_path = hwTestUtils.download_verified_image(env.OCI_IMAGE_REF, TMP_IMG_DIR, env.REQUIRE_UEFI_PROVENANCE == 'true')
+              def img_path = hwTestUtils.download_verified_image(env.OCI_IMAGE_REF, TMP_IMG_DIR, env.REQUIRE_UEFI_PROVENANCE == 'true', true)
               println "Downloaded image to workspace: ${img_path}"
               // flash-script handles .zst natively; pass the original download path.
               env.FLASH_INPUT_PATH = img_path

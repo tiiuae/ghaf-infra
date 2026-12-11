@@ -17,7 +17,8 @@ The selector shows org.opencontainers.image.description when available. With
 --all, pull OCI_REFERENCE and all referrers without requiring an interactive
 terminal. --primary pulls only the primary artifact and its manifest. --referrer
 pulls only referrers with the specified artifact type. Both are noninteractive.
-With --layer-digest, pull the first matching referrer with that layer digest.
+With --layer-digest, pull the first matching referrer with that layer digest
+or fail if there is no match.
 
 Example:
 
@@ -150,12 +151,12 @@ main() {
     selected="$(printf "%s\n" "$choices" | gum choose --no-limit --header "Select artifacts to pull")"
   fi
 
-  if [ -z "$selected" ]; then
+  if [[ -z $selected && -z $layer_digest ]]; then
     printf "[+] No artifacts selected\n"
     return 0
   fi
 
-  while IFS= read -r selected_artifact; do
+  while IFS= read -r selected_artifact && [[ -n $selected_artifact ]]; do
     selected_digest="${selected_artifact##* | }"
     pull_reference="$repository@$selected_digest"
 
@@ -177,6 +178,12 @@ main() {
       oras pull "$pull_reference"
     fi
   done <<<"$selected"
+
+  if [[ -n $layer_digest ]]; then
+    printf 'Error: no referrer of type %s with layer digest %s for %s\n' \
+      "$referrer_type" "$layer_digest" "$reference" >&2
+    return 1
+  fi
 }
 
 main "$@"
