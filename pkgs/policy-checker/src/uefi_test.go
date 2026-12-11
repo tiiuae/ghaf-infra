@@ -26,6 +26,9 @@ func TestUEFIProvenance(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	policy.UEFICriteria = append(policy.UEFICriteria, Criteria{
+		Id: "finished", Cel: "timestamp(predicate.runDetails.metadata.finishedOn) <= now", Required: true,
+	})
 	releasePolicyPath := os.Getenv("RELEASE_POLICY_FILE")
 	if releasePolicyPath == "" {
 		releasePolicyPath = "../../../slsa/release-policy.yaml"
@@ -99,7 +102,14 @@ func TestUEFIProvenance(t *testing.T) {
 			sysupdate := build.signer == "uefi-sign-sysupdate"
 			signingKey := "pkcs11:token=NetHSM;object=GhafInfraSignProv-" + build.env
 			builder := "https://ci-" + build.env + ".vedenemo.dev/"
+			if sysupdate {
+				builder = "https://ci-prod.uaenorth.cloudapp.azure.com/"
+			}
 			invocation := builder + "job/" + strings.ReplaceAll(build.name, " ", "-") + "/123/"
+			finishedOn := time.Now().UTC()
+			if !requested {
+				finishedOn = finishedOn.Add(-7 * time.Hour)
+			}
 			entries := map[string]any{}
 			attest := func(role string, buildDefinition map[string]any, subjects []any) map[string]any {
 				t.Helper()
@@ -110,7 +120,7 @@ func TestUEFIProvenance(t *testing.T) {
 						"buildDefinition": buildDefinition,
 						"runDetails": map[string]any{
 							"builder":  map[string]any{"id": builder},
-							"metadata": map[string]any{"invocationId": invocation, "finishedOn": time.Now().UTC().Format(time.RFC3339)},
+							"metadata": map[string]any{"invocationId": invocation, "finishedOn": finishedOn.Format(time.RFC3339)},
 						},
 					},
 				}
@@ -167,6 +177,8 @@ func TestUEFIProvenance(t *testing.T) {
 			}
 			manifest[role] = map[string]any{"path": artifact, "signature": map[string]any{"path": artifact + ".sig"}}
 			if requested {
+				signerPath := "/nix/store/" + strings.Repeat("a", 32) + "-" + build.signer + "/bin/" + build.signer
+				signerDependency := map[string]any{"uri": signerPath, "digest": map[string]any{"sha256": strings.Repeat("b", 64)}}
 				uefiBuild := map[string]any{
 					"buildType":          "https://github.com/tiiuae/ghaf-infra/blob/main/slsa/v1.0/L1/uefi-buildtype.md",
 					"internalParameters": map[string]any{"signer": build.signer, "signing_key": "pkcs11:token=YubiHSM;object=uefi-ghaf-db"},
@@ -174,12 +186,31 @@ func TestUEFIProvenance(t *testing.T) {
 					"resolvedDependencies": []any{
 						nixOutput,
 						map[string]any{"uri": nixEntry["path"], "digest": nixEntry["digest"]},
-						map[string]any{"uri": "/nix/store/signer/bin/" + build.signer},
+						signerDependency,
 						map[string]any{"uri": "/etc/jenkins/DB.pem", "digest": map[string]any{"sha256": digest(t, certPath)}},
 					},
 				}
 				uefiSubjects := []any{map[string]any{"name": build.artifact, "digest": artifactDigest}}
 				attest("uefi_provenance", uefiBuild, uefiSubjects)
+				if sysupdate {
+					for _, test := range []struct {
+						field, errorText string
+						value            any
+					}{
+						{"uri", "invalid UEFI signer dependency path", strings.Replace(signerPath, "/bin/"+build.signer, "/bin/other", 1)},
+						{"digest", "UEFI signer dependency must record a SHA-256 digest", map[string]any{"sha256": "abc"}},
+					} {
+						original := signerDependency[test.field]
+						signerDependency[test.field] = test.value
+						attest("uefi_provenance", uefiBuild, uefiSubjects)
+						err := verifyBundleProvenance(dir, manifest, policy, certPath, bundleVerification{})
+						if err == nil || !strings.Contains(err.Error(), test.errorText) {
+							t.Fatalf("invalid signer dependency %s: got %v, want %s", test.field, err, test.errorText)
+						}
+						signerDependency[test.field] = original
+					}
+					attest("uefi_provenance", uefiBuild, uefiSubjects)
+				}
 			}
 
 			if build.env == "release" {
@@ -198,7 +229,7 @@ func TestUEFIProvenance(t *testing.T) {
 			if sysupdate {
 				return
 			}
-			flash := bundleVerification{file: artifact, requireUEFI: requested, fresh: true}
+			flash := bundleVerification{file: artifact, requireUEFI: requested, fresh: requested}
 			if err := verifyBundleProvenance(dir, manifest, policy, certPath, flash); err != nil {
 				t.Fatal(err)
 			}
@@ -206,7 +237,11 @@ func TestUEFIProvenance(t *testing.T) {
 				return
 			}
 			if !requested {
-				err := verifyBundleProvenance(dir, manifest, policy, certPath, bundleVerification{file: artifact, requireUEFI: true, fresh: true})
+				err := verifyBundleProvenance(dir, manifest, policy, certPath, bundleVerification{file: artifact, fresh: true})
+				if err == nil || !strings.Contains(err.Error(), "Nix provenance trust policy failed") {
+					t.Fatalf("freshness check should reject historical provenance, got %v", err)
+				}
+				err = verifyBundleProvenance(dir, manifest, policy, certPath, bundleVerification{file: artifact, requireUEFI: true})
 				if err == nil || !strings.Contains(err.Error(), "authenticated UEFI signing request is required") {
 					t.Fatalf("Secure Boot check should require UEFI provenance, got %v", err)
 				}

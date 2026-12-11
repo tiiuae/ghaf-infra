@@ -6,6 +6,19 @@ signing_keys:
   uefi:
     - pkcs11:token=YubiHSM;object=uefi-ghaf-db
 
+  provenance:
+    https://ci-dbg.vedenemo.dev/:
+      - pkcs11:token=NetHSM;object=GhafInfraSignProv-dbg
+    https://ci-dev.vedenemo.dev/: &dev_provenance_keys
+      - pkcs11:token=NetHSM;object=GhafInfraSignProv-dev
+    https://ci-prod.vedenemo.dev/: &prod_provenance_keys
+      - pkcs11:token=NetHSM;object=GhafInfraSignProv-prod
+    https://ci-release.vedenemo.dev/: &release_provenance_keys
+      - pkcs11:token=NetHSM;object=GhafInfraSignProv-release
+    https://ci-dev.uaenorth.cloudapp.azure.com/: *dev_provenance_keys
+    https://ci-prod.uaenorth.cloudapp.azure.com/: *prod_provenance_keys
+    https://ci-release.uaenorth.cloudapp.azure.com/: *release_provenance_keys
+
 criteria:
   - id: statement-type
     description: Nix provenance uses in-toto Statement v1
@@ -21,20 +34,6 @@ criteria:
     description: Provenance build type is the Ghaf Jenkins Nix build type
     required: true
     cel: predicate.buildDefinition.buildType == 'https://github.com/tiiuae/ghaf-infra/blob/ea938e90/slsa/v1.0/L1/buildtype.md'
-
-  - id: builder-id-hetzner
-    description: Built on Hetzner CI dbg, dev, prod, release or UAE Azure CI dev, prod, release
-    required: true
-    cel: |
-      predicate.runDetails.builder.id in [
-        'https://ci-dbg.vedenemo.dev/',
-        'https://ci-dev.vedenemo.dev/',
-        'https://ci-prod.vedenemo.dev/',
-        'https://ci-release.vedenemo.dev/',
-        'https://ci-prod.uaenorth.cloudapp.azure.com/',
-        'https://ci-dev.uaenorth.cloudapp.azure.com/',
-        'https://ci-release.uaenorth.cloudapp.azure.com/'
-      ]
 
 freshness_criteria:
   - id: built-recently

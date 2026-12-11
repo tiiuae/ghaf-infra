@@ -382,17 +382,20 @@ records the flash image path relative to `output/` and its SHA-256 in
 `predicate.buildDefinition.internalParameters.flash_image`. Rebuild older
 non-UEFI images that lack this binding before flashing them through these jobs.
 Flashing a Secure Boot device requires an authenticated UEFI request, including
-when the device is selected by tag. The manual job accepts an empty
-`OCI_IMAGE_REF` to test the image already on the device.
+when the device is selected by tag. The automated job requires a build finished
+within six hours. The manual job can flash older verified images and accepts an
+empty `OCI_IMAGE_REF` to test the image already on the device.
 
 The pipeline decides which targets request UEFI signing. Release evaluation
 and archival verify the bound statements and each file returned by the signer
-when UEFI signing was requested. General provenance verification uses the
-configured certificates. Release evaluation also requires the release
-provenance keys and the upstream Ghaf repository.
+when UEFI signing was requested. Bundle verification checks signatures against
+the configured certificates and requires custom provenance policies to list
+the allowed key URIs for each signed `builder.id` under `signing_keys.provenance`.
+Release evaluation also requires the release provenance keys and the upstream
+Ghaf repository.
 Archival applies the trusted local provenance policy from
 `PROVENANCE_POLICY_FILE`, defaulting to `/etc/jenkins/provenance-trust-policy.yaml`.
-It verifies historical statements without the hardware job's freshness window.
+It verifies historical statements without the automated job's freshness window.
 Version 2 releases and OCI flashing require build manifests with attestation
 hashes and an explicit signing decision. Legacy v1 releases retain their image
 layout and signature checks.

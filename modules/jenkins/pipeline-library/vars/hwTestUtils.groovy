@@ -339,7 +339,7 @@ def collect_hw_test_result(
     optional: true
   )
 }
-def download_verified_image(String reference, String outputDir, boolean secureboot) {
+def download_verified_image(String reference, String outputDir, boolean secureboot, boolean fresh) {
   def manifestPath = artifactSupport.fetch_build_manifest(reference, outputDir)
   def manifest = readJSON file: manifestPath
   def image = artifactSupport.main_image(manifest)
@@ -376,7 +376,7 @@ def download_verified_image(String reference, String outputDir, boolean securebo
   }
 
   sh """
-    policy-checker uefi ${artifactSupport.shell_quote(outputDir)} --fresh ${secureboot ? '--require-uefi' : ''} \
+    policy-checker uefi ${artifactSupport.shell_quote(outputDir)} ${fresh ? '--fresh' : ''} ${secureboot ? '--require-uefi' : ''} \
       --policy /etc/jenkins/provenance-trust-policy.yaml --file ${artifactSupport.shell_quote(image.path)}
     verify-signature image ${artifactSupport.shell_quote(imagePath)} \
       ${artifactSupport.shell_quote(signaturePath)} ${artifactSupport.shell_quote(image.signature.signing_key)}

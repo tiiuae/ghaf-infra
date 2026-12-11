@@ -7,6 +7,32 @@ import (
 	"testing"
 )
 
+func TestAuthorizeProvenanceKey(t *testing.T) {
+	const builder = "https://ci.example.org/"
+	const key = "pkcs11:token=NetHSM;object=provenance"
+	statement := map[string]any{"predicate": map[string]any{
+		"runDetails": map[string]any{"builder": map[string]any{"id": builder}},
+	}}
+	for _, test := range []struct {
+		name        string
+		keys        any
+		wantFailure bool
+	}{
+		{"allowed", map[string][]string{builder: {key}}, false},
+		{"unlisted key", map[string][]string{builder: {"another key"}}, true},
+		{"unlisted builder", map[string][]string{"https://other.example.org/": {key}}, true},
+		{"purpose-only key", []string{key}, true},
+		{"no allowlist", nil, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			err := authorizeProvenanceKey(statement, key, TrustPolicy{SigningKeys: signingKeys{"provenance": test.keys}})
+			if (err != nil) != test.wantFailure {
+				t.Fatalf("authorization error = %v, want failure = %v", err, test.wantFailure)
+			}
+		})
+	}
+}
+
 func TestReleaseImagePolicyCompatibility(t *testing.T) {
 	policyPath := os.Getenv("RELEASE_POLICY_FILE")
 	if policyPath == "" {
@@ -25,7 +51,8 @@ func TestReleaseImagePolicyCompatibility(t *testing.T) {
 	if len(criteria) != 1 {
 		t.Fatal("missing image-signature criterion")
 	}
-	image := map[string]any{"signature": map[string]any{"signing_key": policy.SigningKeys["image"][0]}}
+	imageKeys := policy.SigningKeys["image"].([]string)
+	image := map[string]any{"signature": map[string]any{"signing_key": imageKeys[0]}}
 	for _, test := range []struct {
 		name        string
 		manifest    map[string]any

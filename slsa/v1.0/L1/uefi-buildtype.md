@@ -86,9 +86,12 @@ type `application/vnd.ghaf.uefi-provenance.v1+json`. The statement layer uses
 consumers that discover Nix build provenance by artifact type. Local artifacts
 and release archives retain both statements under `attestations/`.
 
-The verifier checks both detached signatures against local trust, matches the
-builder and invocation, and checks the dependency on the exact Nix statement
+The verifier checks both detached signatures against local trust and the
+provenance keys allowed for each signed builder ID. It matches the builder and
+invocation across statements and checks the dependency on the exact Nix statement
 bytes and the matching Nix output URI and digest. The local policy authorizes
-the signer, input and UEFI key. The certificate dependency must match the
-SHA-256 of the locally configured UEFI certificate. Every consumed signer
-output must match its exact subject name and SHA-256.
+the signer, input and UEFI key. The signer dependency must identify the
+authorized signer's Nix store executable and record a SHA-256 digest. The
+certificate dependency must match the SHA-256 of the locally configured UEFI
+certificate. Every consumed signer output must match its exact subject name and
+SHA-256.
