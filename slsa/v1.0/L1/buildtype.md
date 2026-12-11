@@ -29,6 +29,8 @@ target                | object | The target that was built
 target.name           | string | The full name of the nix target
 target.repository     | string | URI of the git repository (if exists)
 target.ref            | string | A git reference to the commit (if exists)
+target.uefi_sign_requested | boolean | Whether Jenkins was asked to UEFI-sign the build output
+target.sysupdate      | boolean | Whether Jenkins built a sysupdate bundle
 workflow              | object | The workflow that was run
 workflow.name         | string | The full name of the Jenkins job
 workflow.repository   | string | URI of the git repository (if exists)
@@ -44,7 +46,9 @@ Example:
     "target": {
         "name": "#packages.x86_64-linux.generic-x86_64-debug",
         "repository": "https://github.com/tiiuae/ghaf.git",
-        "ref": "c35dd3a42a412e71248b8b15a3104a037a6e8ead"
+        "ref": "c35dd3a42a412e71248b8b15a3104a037a6e8ead",
+        "uefi_sign_requested": false,
+        "sysupdate": false
     },
     "workflow": {
         "name": "ghaf-build-pipeline.groovy",
@@ -58,7 +62,9 @@ Example:
 
 ### Internal parameters
 
-All internal parameters are OPTIONAL. This build type doesn't use internal parameters.
+All internal parameters are OPTIONAL. For images built without UEFI signing,
+Jenkins records the image path relative to `output/` in `flash_image.path`
+and its SHA-256 digest in `flash_image.digest.sha256`.
 
 ### Resolved Dependencies
 
@@ -87,6 +93,20 @@ Example:
     ...
 ]
 ```
+
+### Subjects and artifact binding
+
+`sbomnix` records Nix store outputs in the statement's `subject` array. The URI
+is the resolved store path. For a regular Nix directory output, `digest.sha256`
+is the NAR hash in hex. When a derivation declares a fixed-output hash,
+`sbomnix` records that hash with its declared algorithm.
+
+Jenkins records the same UEFI signing decision in `manifest.json` and binds
+each build attestation by its exact file SHA-256 at
+`attestations.<role>.digest.sha256`. For image artifacts the primary OCI digest
+covers both the build manifest and the image layers. Consumers pin the primary
+reference by digest and verify the attestation bytes pulled as referrers against
+the embedded manifest.
 
 ## Run Details
 

@@ -10,9 +10,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -37,13 +39,42 @@ type SignaturePolicy struct {
 	Verify bool `json:"verify" yaml:"verify"`
 }
 
+// Signing key groups are lists, with a builder-to-list map also supported for provenance.
+type signingKeys map[string]any
+
+func (keys *signingKeys) UnmarshalYAML(decode func(any) error) error {
+	var groups map[string]yaml.RawMessage
+	if err := decode(&groups); err != nil {
+		return err
+	}
+	*keys = make(signingKeys, len(groups))
+	for group, raw := range groups {
+		var list []string
+		if err := yaml.Unmarshal(raw, &list); err == nil {
+			(*keys)[group] = list
+			continue
+		} else if group != "provenance" {
+			return fmt.Errorf("signing_keys.%s: %w", group, err)
+		}
+
+		var builders map[string][]string
+		if err := yaml.Unmarshal(raw, &builders); err != nil {
+			return fmt.Errorf("signing_keys.provenance must be a key list or a map of builders to key lists: %w", err)
+		}
+		(*keys)[group] = builders
+	}
+	return nil
+}
+
 type TrustPolicy struct {
-	SigningKeys map[string][]string `json:"signing_keys" yaml:"signing_keys"`
-	Name        string              `json:"name" yaml:"name"`
-	URI         string              `json:"uri" yaml:"uri"`
-	Version     string              `json:"version" yaml:"version"`
-	Signature   SignaturePolicy     `json:"signature" yaml:"signature"`
-	Criteria    []Criteria          `json:"criteria" yaml:"criteria"`
+	SigningKeys       signingKeys     `json:"signing_keys" yaml:"signing_keys"`
+	Name              string          `json:"name" yaml:"name"`
+	URI               string          `json:"uri" yaml:"uri"`
+	Version           string          `json:"version" yaml:"version"`
+	Signature         SignaturePolicy `json:"signature" yaml:"signature"`
+	Criteria          []Criteria      `json:"criteria" yaml:"criteria"`
+	FreshnessCriteria []Criteria      `yaml:"freshness_criteria"`
+	UEFICriteria      []Criteria      `yaml:"uefi_criteria"`
 }
 
 type CriterionResult struct {
@@ -79,12 +110,16 @@ func readPolicy(path string) (TrustPolicy, error) {
 }
 
 func fileSHA256(path string) (string, error) {
-	raw, err := os.ReadFile(path)
+	file, err := os.Open(path)
 	if err != nil {
 		return "", err
 	}
-	sum := sha256.Sum256(raw)
-	return hex.EncodeToString(sum[:]), nil
+	defer file.Close()
+	hash := sha256.New()
+	if _, err := io.Copy(hash, file); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(hash.Sum(nil)), nil
 }
 
 func verifySignature(mode string, artifact string, signature string, signingKey string) error {
@@ -101,6 +136,15 @@ func verifySignature(mode string, artifact string, signature string, signingKey 
 			message = err.Error()
 		}
 		return fmt.Errorf("verification command failed: %s", message)
+	}
+	return nil
+}
+
+func authorizeProvenanceKey(statement map[string]any, signingKey string, policy TrustPolicy) error {
+	builder := stringAt(statement, "predicate", "runDetails", "builder", "id")
+	builders, _ := policy.SigningKeys["provenance"].(map[string][]string)
+	if builder == "" || signingKey == "" || !slices.Contains(builders[builder], signingKey) {
+		return fmt.Errorf("signing_keys.provenance does not authorize signing key %q for builder %q", signingKey, builder)
 	}
 	return nil
 }
@@ -169,20 +213,24 @@ func provenanceVariables() []cel.EnvOption {
 		// subject and predicate are dynamic to avoid verbose type specification.
 		cel.Variable("subject", cel.ListType(cel.DynType)),
 		cel.Variable("predicate", cel.DynType),
+		cel.Variable("provenance_signing_key", cel.StringType),
+		cel.Variable("signing_keys", cel.DynType),
 		cel.Variable("now", cel.TimestampType),
 	}
 }
 
-func provenanceCheck(provenanceFile string, config TrustPolicy) ([]CriterionResult, bool, error) {
-	// Read and unmarshal the provenance file into a map.
-	input, err := readJSON(provenanceFile)
-	if err != nil {
-		return nil, false, err
+func provenanceCheck(input map[string]any, signingKey string, config TrustPolicy, fresh bool) ([]CriterionResult, bool, error) {
+	if input == nil {
+		return nil, false, errors.New("provenance must be a JSON statement")
 	}
-	// Add current time into the input so it can be used in queries.
 	input["now"] = time.Now()
-	fmt.Printf("Current time is: %s\n\n", input["now"])
-	return evaluateCriteria(input, config.Criteria, provenanceVariables()...)
+	input["provenance_signing_key"] = signingKey
+	input["signing_keys"] = config.SigningKeys
+	criteria := config.Criteria
+	if fresh {
+		criteria = append(criteria, config.FreshnessCriteria...)
+	}
+	return evaluateCriteria(input, criteria, provenanceVariables()...)
 }
 
 func stringAt(root any, keys ...string) string {
@@ -244,6 +292,7 @@ func releaseVariables() []cel.EnvOption {
 		cel.Variable("files", cel.DynType),
 		cel.Variable("signatures", cel.DynType),
 		cel.Variable("provenance_policy", cel.DynType),
+		cel.Variable("uefi_provenance", cel.DynType),
 		cel.Variable("now", cel.TimestampType),
 	}
 }
@@ -254,6 +303,17 @@ func digestMap(digest string) map[string]string {
 		return map[string]string{}
 	}
 	return map[string]string{parts[0]: parts[1]}
+}
+
+func manifestImages(manifest map[string]any) []any {
+	if imagesEntry := manifest["images"]; imagesEntry != nil {
+		images, _ := imagesEntry.([]any)
+		return images
+	}
+	if image, ok := manifest["image"]; ok {
+		return []any{image}
+	}
+	return nil
 }
 
 func releasePolicyInput(
@@ -283,12 +343,7 @@ func releasePolicyInput(
 		testResults["configured"] = true
 	}
 
-	images := []any{}
-	if imageList, ok := manifest["images"].([]any); ok {
-		images = imageList
-	} else if image, ok := manifest["image"]; ok {
-		images = []any{image}
-	}
+	images := manifestImages(manifest)
 	imageExists := len(images) > 0
 	imageSignatureExists := len(images) > 0
 	imageSignaturesVerified := len(images) > 0
@@ -369,6 +424,8 @@ func evaluateReleasePolicy(
 	targetDir string,
 	ociResultPath string,
 	policyPath string,
+	provenancePolicyPath string,
+	certificate string,
 ) (map[string]any, bool, error) {
 	policyDigest, err := fileSHA256(policyPath)
 	if err != nil {
@@ -386,6 +443,14 @@ func evaluateReleasePolicy(
 		return nil, false, err
 	}
 
+	chain := map[string]any{"verified": false}
+	if err := verifyReleaseProvenance(targetDir, stringAt(manifest, "target"), manifest, policy, provenancePolicyPath, certificate, true); err != nil {
+		chain["error"] = err.Error()
+		fmt.Printf("Release provenance verification failed: %s\n", err)
+	} else {
+		chain["verified"] = true
+	}
+	input["uefi_provenance"] = chain
 	input["signing_keys"] = policy.SigningKeys
 	results, failures, err := evaluateCriteria(input, policy.Criteria, releaseVariables()...)
 	if err != nil {
@@ -472,8 +537,16 @@ func runProvenanceAction(cmd *cli.Command) error {
 		}
 	}
 
-	fmt.Println()
-	_, failures, err := provenanceCheck(provenanceFile, config)
+	input, err := readJSON(provenanceFile)
+	if err != nil {
+		return err
+	}
+	if _, byBuilder := config.SigningKeys["provenance"].(map[string][]string); config.Signature.Verify && byBuilder {
+		if err := authorizeProvenanceKey(input, provenanceSigningKey, config); err != nil {
+			return err
+		}
+	}
+	_, failures, err := provenanceCheck(input, provenanceSigningKey, config, true)
 	if err != nil {
 		return err
 	}
@@ -504,6 +577,12 @@ func releaseCommand() *cli.Command {
 				Usage:    "Output release attestation `FILE`.",
 				Required: true,
 			},
+			&cli.StringFlag{
+				Name:  "provenance-policy",
+				Value: "/etc/jenkins/provenance-trust-policy.yaml",
+				Usage: "Provenance trust policy `FILE`.",
+			},
+			uefiCertificateFlag(),
 		},
 		Arguments: []cli.Argument{
 			&cli.StringArg{
@@ -520,6 +599,8 @@ func releaseCommand() *cli.Command {
 				targetDir,
 				cmd.String("oci-result"),
 				cmd.String("policy"),
+				cmd.String("provenance-policy"),
+				cmd.String("certificate"),
 			)
 			if err != nil {
 				return err
@@ -541,7 +622,7 @@ func main() {
 		Name:      "policy-checker",
 		Usage:     "Verify SLSA provenance or release policy",
 		UsageText: "policy-checker PROVENANCE_FILE [--sig FILE --signing-key URI --policy FILE]",
-		Commands:  []*cli.Command{releaseCommand()},
+		Commands:  []*cli.Command{releaseCommand(), uefiCommand()},
 		Flags: []cli.Flag{
 			&cli.StringFlag{
 				Name:  "sig",

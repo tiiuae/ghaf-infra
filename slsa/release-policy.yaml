@@ -1,4 +1,4 @@
-version: '1.0'
+version: '2.0'
 name: Ghaf Release Policy
 uri: https://github.com/tiiuae/ghaf-infra/blob/main/slsa/release-policy.yaml
 
@@ -11,6 +11,13 @@ signing_keys:
     - pkcs11:token=NetHSM;object=GhafInfraSignReleasePolicy
 
 criteria:
+  - id: target-repo-ghaf
+    description: Signed build provenance identifies the tiiuae/ghaf repository
+    required: true
+    cel: |
+      files.provenance &&
+      provenance.predicate.buildDefinition.externalParameters.target.repository.matches('^https://github[.]com/tiiuae/ghaf([.]git)?/?$')
+
   - id: release-builder
     description: Artifact provenance identifies a release CI builder
     required: true
@@ -40,6 +47,11 @@ criteria:
     description: SLSA provenance satisfies the configured provenance trust policy
     required: true
     cel: provenance_policy.passed
+
+  - id: uefi-provenance
+    description: Published provenance is bound to the build and any requested UEFI signing chain verifies
+    required: true
+    cel: uefi_provenance.verified
 
   - id: sbom-present
     description: SBOM outputs are present

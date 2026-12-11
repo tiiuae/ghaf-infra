@@ -12,8 +12,6 @@ import groovy.transform.Field
 @Field def TMP_IMG_DIR = './image'
 @Field def CONF_FILE_PATH = '/etc/jenkins/test_config.json'
 @Field def CI_TEST_PINNED_SOURCE_FILE = '/etc/jenkins/ci-test-automation-pinned-source'
-@Field def IN_TOTO_MEDIA_TYPE = 'application/vnd.in-toto+json'
-@Field def DETACHED_SIGNATURE_MEDIA_TYPE = 'application/vnd.ghaf.signature.v1'
 @Field def SOURCE_REF_ANNOTATION = 'org.ghaf.source.ref'
 @Field def TARGET_ANNOTATION = 'org.ghaf.target'
 @Field def SOURCE_REVISION_ANNOTATION = 'org.opencontainers.image.revision'
@@ -57,6 +55,7 @@ def init() {
   if (!env.OCI_IMAGE_REF) {
     error('Missing OCI_IMAGE_REF parameter')
   }
+  env.OCI_IMAGE_REF = artifactSupport.pin_oci_reference(env.OCI_IMAGE_REF)
   def annotations = artifactSupport.oci_annotations(env.OCI_IMAGE_REF)
   env.BUILD_TARGET = annotations[TARGET_ANNOTATION]?.trim() ?: ''
   env.OCI_SOURCE_REF = annotations[SOURCE_REF_ANNOTATION]?.trim() ?: ''
@@ -92,6 +91,7 @@ def init() {
   }
   env.DEVICE_NAME = deviceInfo.name
   env.DEVICE_TAG = deviceInfo.tag
+  env.REQUIRE_UEFI_PROVENANCE = (params.SECUREBOOT || deviceInfo.tag.endsWith('-sec-boot')).toString()
   def label = params.TESTAGENT_HOST ? "${params.TESTAGENT_HOST}-${env.DEVICE_TAG}" : env.DEVICE_TAG
   def testagent_nodes = nodesByLabel(label: label, offline: false)
   if (!testagent_nodes) {
@@ -276,56 +276,11 @@ pipeline {
             }
           }
         }
-        stage('Verify provenance') {
+        stage('Download and verify image') {
           steps {
             script {
-              def discovery = readJSON(
-                text: artifactSupport.run_cmd("oras discover --format json ${artifactSupport.shell_quote(env.OCI_IMAGE_REF)}")
-              )
-              def referrer = discovery.referrers?.find { it.artifactType == IN_TOTO_MEDIA_TYPE }
-              def provenanceRef = referrer?.reference
-              if (!provenanceRef && referrer?.digest) {
-                provenanceRef = "${artifactSupport.parse_oci_reference(env.OCI_IMAGE_REF).repository}@${referrer.digest}"
-              }
-              if (!provenanceRef) {
-                error("Unable to discover provenance referrer for OCI image '${env.OCI_IMAGE_REF}'")
-              }
-              def pullResult = artifactSupport.oras_pull_json(provenanceRef, TMP_IMG_DIR)
-              def provenance_path = artifactSupport.find_oci_pull_file(pullResult, IN_TOTO_MEDIA_TYPE)
-              def sig_path = artifactSupport.find_oci_pull_file(pullResult, DETACHED_SIGNATURE_MEDIA_TYPE)
-              if (!provenance_path || !sig_path) {
-                error("Unable to derive provenance files from OCI referrer '${provenanceRef}'")
-              }
-              def manifest_path = artifactSupport.fetch_build_manifest(env.OCI_IMAGE_REF, TMP_IMG_DIR)
-              env.BUILD_MANIFEST_PATH = manifest_path
-              def buildManifest = readJSON file: manifest_path
-              def signingKey = buildManifest.attestations?.provenance?.signature?.signing_key
-              if (!signingKey) {
-                error("Unable to derive provenance signing key from build manifest")
-              }
-              sh """
-                policy-checker ${artifactSupport.shell_quote(provenance_path)} \
-                  --sig ${artifactSupport.shell_quote(sig_path)} \
-                  --signing-key ${artifactSupport.shell_quote(signingKey)} \
-                  --policy /etc/jenkins/provenance-trust-policy.yaml
-              """
-            }
-          }
-        }
-        stage('Image download') {
-          steps {
-            script {
-              def buildManifest = readJSON file: env.BUILD_MANIFEST_PATH
-              def image = artifactSupport.main_image(buildManifest)
-              def signingKey = image?.signature?.signing_key
-              if (!image?.path || !image.signature?.path || !signingKey) {
-                error("Build manifest must identify a signed main image for flashing")
-              }
-              artifactSupport.oras_pull_json(env.OCI_IMAGE_REF, TMP_IMG_DIR)
-              def img_path = artifactSupport.downloaded_file(TMP_IMG_DIR, image.path)
-              def sig_path = artifactSupport.downloaded_file(TMP_IMG_DIR, image.signature.path)
+              def img_path = hwTestUtils.download_verified_image(env.OCI_IMAGE_REF, TMP_IMG_DIR, env.REQUIRE_UEFI_PROVENANCE == 'true', true)
               println "Downloaded image to workspace: ${img_path}"
-              sh "verify-signature image ${artifactSupport.shell_quote(img_path)} ${artifactSupport.shell_quote(sig_path)} ${artifactSupport.shell_quote(signingKey)}"
               // flash-script handles .zst natively; pass the original download path.
               env.FLASH_INPUT_PATH = img_path
               env.INSTALLER_FLOW = img_path.endsWith(".iso") ? 'true' : env.INSTALLER_FLOW

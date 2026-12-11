@@ -266,6 +266,12 @@ policy selected by `RELEASE_POLICY_FILE` (default:
 Configure the release-attestation signing URI under `signing.keys.release`;
 attestations must record that signer as `predicate.signing_key` before signing.
 Certificate changes require rolling out the updated toolset to every verifier.
+The default verifier uses the Ghaf UEFI DB certificate. For a custom signing
+installation, pass `uefiCertificate` to `mkVerificationTools` and configure the
+provenance policy's UEFI signing key and signer rules. A Jenkins
+controller uses its configured signing certificate for its own verification.
+Standalone invocations can set `JENKINS_UEFI_CERTIFICATE_FILE` or pass
+`--certificate` to `policy-checker`.
 UEFI and OTA boot trust remain configured separately under `signing.certificates`.
 
 ## Publishing and target selection
@@ -325,9 +331,11 @@ explicit path within the final output. For UEFI signing, use the unsigned input
 path; collection prefers `signed_<input-basename>` when present in the signed
 output, falling back to the configured path.
 Only this main image gets a detached CI signature, alongside the image.
-Signatures and attestations are omitted when unavailable. Source identity is
-recorded even when provenance is disabled; build details and digests remain in
-provenance.
+An image target that requests UEFI signing requires signed provenance from both
+the Nix build and the signing step. Jenkins records the request in the manifest
+and in the signed Nix statement, and records the SHA-256 of each build
+attestation in the manifest. The build verifies the UEFI chain before publishing
+or starting hardware tests.
 
 Sysupdate targets use an optional `sysupdate` entry with `path` and `signature`
 fields pointing to the finalized OTA manifest and its signature. Its payloads
@@ -365,11 +373,32 @@ Version 2 release archives require `archive-ghaf-release.sh -o <tag>` so the ful
 output is retrieved by OCI digest and bound to the signed release attestation.
 Local `-a` input does not authenticate additional output files.
 
-Hardware-test consumers, release policy checks, and archival also accept v1
-manifests. Legacy releases retain their image layout and verify every listed
-image signature. Hardware tests can flash a v1 OCI artifact when its manifest
-lists exactly one image. The manual hardware test job also accepts an empty
-`OCI_IMAGE_REF` to test the image already on the device.
+Both hardware-test jobs resolve OCI tags to a digest before reading the build
+metadata. They pull the Nix provenance and, when requested, the distinct UEFI
+provenance referrer by the hashes in the embedded manifest. The exact file
+selected for flashing must match the signed provenance and have a valid
+detached image signature. For builds without UEFI signing, Nix provenance
+records the flash image path relative to `output/` and its SHA-256 in
+`predicate.buildDefinition.internalParameters.flash_image`. Rebuild older
+non-UEFI images that lack this binding before flashing them through these jobs.
+Flashing a Secure Boot device requires an authenticated UEFI request, including
+when the device is selected by tag. The automated job requires a build finished
+within six hours. The manual job can flash older verified images and accepts an
+empty `OCI_IMAGE_REF` to test the image already on the device.
+
+The pipeline decides which targets request UEFI signing. Release evaluation
+and archival verify the bound statements and each file returned by the signer
+when UEFI signing was requested. Bundle verification checks signatures against
+the configured certificates and requires custom provenance policies to list
+the allowed key URIs for each signed `builder.id` under `signing_keys.provenance`.
+Release evaluation also requires the release provenance keys and the upstream
+Ghaf repository.
+Archival applies the trusted local provenance policy from
+`PROVENANCE_POLICY_FILE`, defaulting to `/etc/jenkins/provenance-trust-policy.yaml`.
+It verifies historical statements without the automated job's freshness window.
+Version 2 releases and OCI flashing require build manifests with attestation
+hashes and an explicit signing decision. Legacy v1 releases retain their image
+layout and signature checks.
 
 Consumer-facing changes from v1 are `images/` to `output/`, manifest schema v2,
 and OCI artifact type `application/vnd.ghaf.image.v1` to

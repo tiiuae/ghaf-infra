@@ -97,6 +97,9 @@ def init() {
   if (!env.OCI_IMAGE_REF && params.IMG_URL?.trim()) {
     error('IMG_URL is no longer supported. Provide OCI_IMAGE_REF to flash the requested image.')
   }
+  if (env.OCI_IMAGE_REF) {
+    env.OCI_IMAGE_REF = artifactSupport.pin_oci_reference(env.OCI_IMAGE_REF)
+  }
   def annotations = env.OCI_IMAGE_REF ? artifactSupport.oci_annotations(env.OCI_IMAGE_REF) : [:]
   env.BUILD_TARGET = annotations[TARGET_ANNOTATION]?.trim() ?: ''
   env.OCI_SOURCE_REF = annotations[SOURCE_REF_ANNOTATION]?.trim() ?: ''
@@ -130,6 +133,7 @@ def init() {
   }
   env.DEVICE_NAME = deviceInfo.name
   env.DEVICE_TAG = deviceInfo.tag
+  env.REQUIRE_UEFI_PROVENANCE = (params.SECUREBOOT || deviceInfo.tag.endsWith('-sec-boot')).toString()
   def label = params.TESTAGENT_HOST ? "${params.TESTAGENT_HOST}-${env.DEVICE_TAG}" : env.DEVICE_TAG
   def testagent_nodes = nodesByLabel(label: label, offline: false)
   if (!testagent_nodes) {
@@ -287,16 +291,11 @@ pipeline {
             }
           }
         }
-        stage('Image download') {
+        stage('Download and verify image') {
           when { expression { env.OCI_IMAGE_REF } }
           steps {
             script {
-              def manifestPath = artifactSupport.fetch_build_manifest(env.OCI_IMAGE_REF, TMP_IMG_DIR)
-              def manifest = readJSON file: manifestPath
-              def image = artifactSupport.main_image(manifest)
-              if (!image?.path) error("Build manifest must identify a main image for flashing")
-              artifactSupport.oras_pull_json(env.OCI_IMAGE_REF, TMP_IMG_DIR)
-              def img_path = artifactSupport.downloaded_file(TMP_IMG_DIR, image.path)
+              def img_path = hwTestUtils.download_verified_image(env.OCI_IMAGE_REF, TMP_IMG_DIR, env.REQUIRE_UEFI_PROVENANCE == 'true', false)
               println "Downloaded image to workspace: ${img_path}"
               if (params.USE_LEGACY_DD_FLASH) {
                 // Uncompress for the legacy dd flashing path.
