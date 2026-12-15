@@ -433,11 +433,11 @@
         "nixpkgs": "nixpkgs_4"
       },
       "locked": {
-        "lastModified": 1796983378,
-        "narHash": "sha256-VovBHfkEtUhpSv34Jnp6qgVidFwKRrvZJ68JxgNopxk=",
+        "lastModified": 1797256177,
+        "narHash": "sha256-7hFN7CfAlxuq9lahzh31yFBlWbMuLiy8zM2hKJ+ATws=",
         "owner": "tiiuae",
         "repo": "ci-test-automation",
-        "rev": "892ce191e0a2a4228a3ab233fbd0e121279a7806",
+        "rev": "0b5ae502e72139e5900705aa7121b2bbfacf582a",
         "type": "github"
       },
       "original": {
