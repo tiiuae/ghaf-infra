@@ -28,6 +28,7 @@ let
     "fleetdm_api_token"
     "test-server-login"
     "test-server-pass"
+    "wireguard-config"
   ];
 in
 {
