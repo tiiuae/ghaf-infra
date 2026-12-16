@@ -97,6 +97,47 @@
         '';
       };
 
+      sops-ciphertext-check = pkgs.writeShellApplication {
+        name = "sops-ciphertext-check";
+        runtimeInputs = [
+          pkgs.gawk
+          pkgs.git
+        ];
+        text = ''
+          # Pre-commit stashes unstaged edits during commits. nix fmt checks the worktree.
+          # Git writes a NUL after each path and a newline after each match.
+          # An exit status of 1 from git grep means there were no matches.
+          {
+            git grep --no-color --no-line-number --no-column -IzoE \
+              'ENC\[AES256_GCM,data:[^]]+\]' -- '*.yaml' '*.crypt' || test "$?" -eq 1
+          } | awk '
+            BEGIN { RS = "\0" }
+            NR == 1 { path = $0; next }
+            {
+              newline = index($0, "\n")
+              ciphertext = substr($0, 1, newline - 1)
+              paths[ciphertext][path] = 1
+              path = substr($0, newline + 1)
+            }
+            END {
+              PROCINFO["sorted_in"] = "@ind_str_asc"
+              for (ciphertext in paths) {
+                if (length(paths[ciphertext]) < 2) continue
+                file_set = ""
+                for (path in paths[ciphertext]) file_set = file_set path "\0"
+                duplicate_counts[file_set]++
+              }
+              for (file_set in duplicate_counts) {
+                count = duplicate_counts[file_set]
+                printf "%d duplicate SOPS ciphertext%s in\n", count, (count == 1 ? "" : "s")
+                fields = split(file_set, files, "\0")
+                for (i = 1; i < fields; i++) print "  " files[i]
+              }
+              exit (length(duplicate_counts) > 0)
+            }'
+        '';
+      };
+
       python-env = pkgs.python3.withPackages (
         pp: with pp; [
           aiohttp
@@ -143,6 +184,13 @@
           reuse = {
             enable = true;
             package = pkgs.reuse;
+          };
+          sops-ciphertext-check = {
+            enable = true;
+            name = "sops-ciphertext-check";
+            entry = pkgs.lib.getExe sops-ciphertext-check;
+            files = "\\.(yaml|crypt)$";
+            pass_filenames = false;
           };
           # nix formatter
           nixfmt.enable = true;
