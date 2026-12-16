@@ -7,7 +7,6 @@
   jq,
   openssl,
   verify-signature,
-  uefiCertificate,
   ...
 }:
 buildGoModule {
@@ -27,9 +26,6 @@ buildGoModule {
     export VERIFY_SIGNATURE_SCRIPT=${../../scripts/verify-signature.sh}
   '';
   postInstall = ''
-    wrapProgram $out/bin/policy-checker --prefix PATH : "${verify-signature}/bin" \
-      ${lib.optionalString (
-        uefiCertificate != null
-      ) "--set-default JENKINS_UEFI_CERTIFICATE_FILE ${lib.escapeShellArg (toString uefiCertificate)}"}
+    wrapProgram $out/bin/policy-checker --prefix PATH : "${verify-signature}/bin"
   '';
 }

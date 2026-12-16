@@ -7,14 +7,22 @@
   perSystem =
     { pkgs, ... }:
     let
-      slsa-pki = inputs.ghaf-infra-pki.packages.${pkgs.stdenv.hostPlatform.system}.slsa-pki;
-      yubi-uefi-pki = inputs.ghaf-infra-pki.packages.${pkgs.stdenv.hostPlatform.system}.yubi-uefi-pki;
+      slsaDir = (inputs.ghaf-infra-pki.lib.slsaPathsFor pkgs.stdenv.hostPlatform.system).dir;
+      uefiCertificates = pkgs.linkFarm "uefi-signing-certificates" {
+        "tampere/uefi-ghaf-db.pem" =
+          (inputs.ghaf-infra-pki.lib.yubiUefiPathsFor pkgs.stdenv.hostPlatform.system).DB;
+        "uae/uefi-ghaf-db.pem" =
+          (inputs.ghaf-infra-pki.lib.yubiUefiMasdarPathsFor pkgs.stdenv.hostPlatform.system).DB;
+      };
       verificationTools = self.lib.mkVerificationTools {
         inherit pkgs;
-        uefiCertificate = "${yubi-uefi-pki}/share/ghaf-infra-pki/uefi/DB.pem";
+        certificateDirectories.YubiHSM = [
+          "${uefiCertificates}/tampere"
+          "${uefiCertificates}/uae"
+        ];
         certificateDirectories.NetHSM = [
-          "${slsa-pki}/share/ghaf-infra-pki/slsa/nethsm-tampere-mca"
-          "${slsa-pki}/share/ghaf-infra-pki/slsa/nethsm-uae-mca"
+          "${slsaDir}/nethsm-tampere-mca"
+          "${slsaDir}/nethsm-uae-mca"
         ];
       };
     in

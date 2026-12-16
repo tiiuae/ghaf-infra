@@ -3,12 +3,12 @@
 {
   pkgs,
   certificateDirectories,
-  uefiCertificate ? null,
 }:
 let
   verify-signature = pkgs.writeShellApplication {
     name = "verify-signature";
     runtimeInputs = with pkgs; [
+      coreutils
       openssl
       jq
     ];
@@ -27,7 +27,7 @@ let
     text = builtins.readFile ./ghaf-fetch.sh;
   };
   policy-checker = pkgs.callPackage ../pkgs/policy-checker {
-    inherit verify-signature uefiCertificate;
+    inherit verify-signature;
   };
 in
 {

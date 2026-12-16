@@ -241,11 +241,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1793614258,
-        "narHash": "sha256-ZpkZifHqrbaNxJt3URJRaemn7qPD9DKRYQh5RyxOUns=",
+        "lastModified": 1797332647,
+        "narHash": "sha256-qY1fAaaj4p0JGePBMQhNz5zCes4AST9utlTmXR2hHpQ=",
         "owner": "tiiuae",
         "repo": "ghaf-infra-pki",
-        "rev": "a03241784945b95754c824105a15b4003583de69",
+        "rev": "4ba88ca24b035ddd9dd9e5ce5bd54fbf7bf02d86",
         "type": "github"
       },
       "original": {

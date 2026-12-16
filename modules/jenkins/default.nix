@@ -32,20 +32,29 @@ let
   agentKeys = lib.mapAttrs' (
     _: agent: lib.nameValuePair agent.hostName agent.publicKey
   ) registeredAgents;
-  secureAbPublicTrust =
-    pkgs.runCommand "secure-ab-public-trust" { nativeBuildInputs = [ pkgs.openssl ]; }
-      ''
-        mkdir -p "$out"
-        openssl x509 -in ${lib.escapeShellArg cfg.signing.certificates.uefi.pk} -out "$out/PK.crt"
-        openssl x509 -in ${lib.escapeShellArg cfg.signing.certificates.uefi.kek} -out "$out/KEK.crt"
-        openssl x509 -in ${lib.escapeShellArg cfg.signing.certificates.uefi.db} -out "$out/db.crt"
-        openssl x509 -in ${lib.escapeShellArg cfg.signing.certificates.ota} -pubkey -noout > update.pem
-        openssl pkey -pubin -in update.pem -outform DER -out update.der
-        # Ed25519 SubjectPublicKeyInfo: fixed 12-byte header followed by the raw key.
-        test "$(od -An -tx1 -N12 update.der | tr -d ' \n')" = 302a300506032b6570032100
-        test "$(wc -c < update.der)" -eq 44
-        tail -c 32 update.der > "$out/update.pub"
-      '';
+  certificatePathOption =
+    description:
+    lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      inherit description;
+    };
+  signingCertificatesOption = lib.mkOption {
+    type = lib.types.nullOr (
+      lib.types.submodule {
+        options = {
+          uefi = {
+            db = certificatePathOption "Path to the public DB certificate used when signing UEFI images";
+            pk = certificatePathOption "Path to the public UEFI PK certificate included in secure A/B build trust";
+            kek = certificatePathOption "Path to the public UEFI KEK certificate included in secure A/B build trust";
+          };
+          ota = certificatePathOption "Path to the public Ed25519 OTA certificate used for secure A/B build trust";
+        };
+      }
+    );
+    default = null;
+    description = "Public certificates for UEFI and secure A/B signing";
+  };
   signingPackages =
     (with pkgs; [
       opensc
@@ -66,6 +75,11 @@ let
     self.packages.${pkgs.stdenv.hostPlatform.system}.pkcs11-proxy
   }/lib/libpkcs11-proxy.so";
   signingModule = if cfg.signing.proxy.enable then proxyModule else cfg.signing.modulePath;
+  signingCertificateSets =
+    if cfg.signing.proxy.enable then
+      map (endpoint: endpoint.certificates) cfg.signing.proxy.endpoints
+    else
+      [ cfg.signing.certificates ];
   signingEnvironment =
     cfg.signing.extraEnvironment
     // {
@@ -103,11 +117,10 @@ let
     // lib.optionalAttrs (cfg.signing.pinFile != null) {
       JENKINS_SIGNING_PIN_FILE = cfg.signing.pinFile;
     }
-    // lib.optionalAttrs (cfg.signing.certificates.uefi.db != null) {
-      JENKINS_UEFI_CERTIFICATE_FILE = cfg.signing.certificates.uefi.db;
-    }
-    // lib.optionalAttrs (cfg.signing.certificates.ota != null) {
-      JENKINS_SECURE_AB_TRUST_DIR = toString secureAbPublicTrust;
+    // lib.optionalAttrs (!cfg.signing.proxy.enable && cfg.signing.certificates != null) {
+      JENKINS_SIGNING_CERTIFICATES_FILE = toString (
+        pkgs.writeText "jenkins-signing-certificates.json" (builtins.toJSON cfg.signing.certificates)
+      );
     }
     // lib.optionalAttrs cfg.signing.proxy.enable {
       JENKINS_PKCS11_ENDPOINTS_FILE = toString (
@@ -441,30 +454,7 @@ in
         default = { };
         description = "Ordered PKCS#11 key URI candidates by signing purpose";
       };
-      certificates = {
-        uefi = {
-          db = lib.mkOption {
-            type = lib.types.nullOr lib.types.str;
-            default = null;
-            description = "Path to the public db certificate used when signing UEFI images";
-          };
-          pk = lib.mkOption {
-            type = lib.types.nullOr lib.types.str;
-            default = null;
-            description = "Path to the public UEFI PK certificate included in secure A/B build trust";
-          };
-          kek = lib.mkOption {
-            type = lib.types.nullOr lib.types.str;
-            default = null;
-            description = "Path to the public UEFI KEK certificate included in secure A/B build trust";
-          };
-        };
-        ota = lib.mkOption {
-          type = lib.types.nullOr lib.types.str;
-          default = null;
-          description = "Path to the public Ed25519 OTA certificate; setting it generates secure A/B build trust from this and the UEFI certificates";
-        };
-      };
+      certificates = signingCertificatesOption;
       proxy = {
         enable = lib.mkEnableOption "the PKCS#11 signing proxy client";
         endpoints = lib.mkOption {
@@ -479,6 +469,7 @@ in
                   type = lib.types.str;
                   description = "PKCS#11 proxy socket URL";
                 };
+                certificates = signingCertificatesOption;
               };
             }
           );
@@ -547,18 +538,28 @@ in
         message = "services.ghaf-jenkins.signing.proxy.endpoints must contain at least one endpoint";
       }
       {
-        assertion = !(cfg.signing.keys ? uefi) || cfg.signing.certificates.uefi.db != null;
-        message = "services.ghaf-jenkins.signing.certificates.uefi.db is required for a UEFI signing key";
+        assertion = !cfg.signing.proxy.enable || cfg.signing.certificates == null;
+        message = "With the signing proxy enabled, move services.ghaf-jenkins.signing.certificates to certificates on the matching proxy endpoints";
       }
       {
         assertion =
-          cfg.signing.certificates.ota == null
-          || (
-            cfg.signing.certificates.uefi.pk != null
-            && cfg.signing.certificates.uefi.kek != null
-            && cfg.signing.certificates.uefi.db != null
-          );
-        message = "services.ghaf-jenkins.signing.certificates.ota requires certificates.uefi.pk, certificates.uefi.kek and certificates.uefi.db";
+          cfg.signing.proxy.enable
+          || lib.all (endpoint: endpoint.certificates == null) cfg.signing.proxy.endpoints;
+        message = "With direct signing, configure certificates under services.ghaf-jenkins.signing.certificates";
+      }
+      {
+        assertion =
+          !(cfg.signing.keys ? uefi)
+          || lib.any (certificates: (certificates.uefi.db or null) != null) signingCertificateSets;
+        message = "A UEFI signing key requires a DB certificate in the direct signing or proxy endpoint configuration";
+      }
+      {
+        assertion = lib.all (
+          certificates:
+          (certificates.ota or null) == null
+          || (certificates.uefi.pk != null && certificates.uefi.kek != null && certificates.uefi.db != null)
+        ) signingCertificateSets;
+        message = "An OTA certificate requires PK, KEK and DB certificates in the same services.ghaf-jenkins.signing certificate set";
       }
     ];
     environment.variables = lib.mkIf cfg.signing.enable signingEnvironment;

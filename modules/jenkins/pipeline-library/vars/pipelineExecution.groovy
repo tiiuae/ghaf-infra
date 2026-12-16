@@ -21,12 +21,10 @@ private def ghaf_flake_ref(String repo, String rev) {
   return "${normalizedRepo}${separator}rev=${rev}"
 }
 
-private def withRedundancyRouter(String purpose, Closure body) {
+private def withRedundancyRouter(String purpose, Map selection = null, Closure body) {
   lock('signing') {
-    def signingEnv = readJSON text: artifactSupport.run_cmd("select-pkcs11-node ${purpose}")
-    withEnv([
-      "PKCS11_PROXY_SOCKET=${signingEnv.socket}" // overrides the socket with one that works
-    ]) {
+    def signingEnv = selection ?: readJSON(text: artifactSupport.run_cmd("select-pkcs11-node ${purpose}"), returnPojo: true)
+    withEnv(signingEnv.socket ? ["PKCS11_PROXY_SOCKET=${signingEnv.socket}"] : []) {
       println "Proceeding to sign with ${signingEnv}"
       body(signingEnv)
     }
@@ -147,32 +145,6 @@ def create_pipeline(
       sh 'bash -o pipefail -c "nix flake show --all-systems | ansi2txt"'
     }
   }
-  def secure_ab_override = ''
-  def secure_ab_config_dir = "${artifacts_local_dir}/secure-ab-build-config"
-  if (targets.any { it.get('secure_ab', false) }) {
-    stage('Secure A/B config') {
-      if (!env.JENKINS_SECURE_AB_TRUST_DIR) {
-        error('Secure A/B builds require JENKINS_SECURE_AB_TRUST_DIR')
-      }
-      sh """
-        mkdir -p ${artifactSupport.shell_quote(secure_ab_config_dir)}
-        for file in PK.crt KEK.crt db.crt update.pub; do
-          cp ${artifactSupport.shell_quote(env.JENKINS_SECURE_AB_TRUST_DIR)}/"\$file" ${artifactSupport.shell_quote(secure_ab_config_dir)}/
-        done
-      """
-      writeFile(
-        file: "${secure_ab_config_dir}/config.json",
-        text: JsonOutput.prettyPrint(JsonOutput.toJson([
-          schema_version: 1,
-          trust: 'external',
-          generation: 1,
-          inject_boot_health_failure: false,
-        ]))
-      )
-      secure_ab_override = "--override-input secure-ab-build-config " +
-        artifactSupport.shell_quote("path:${secure_ab_config_dir}")
-    }
-  }
   targets.each { raw_target_config ->
     def target_config = pipeline_model_call {
       pipelineModel.normalize_build_config(
@@ -245,6 +217,46 @@ def create_pipeline(
 
     pipeline[build_target_name] = {
       artifactSupport.with_controller_workspace(ghaf_checkout) {
+        def secure_ab_config_dir = "${artifacts_local_dir}/secure-ab-build-config/${build_target_name}"
+        def secure_ab_signing = null
+        def secure_ab_override = ''
+        if (target_config.secure_ab) {
+          stage("Secure A/B config ${build_shortname}") {
+            lock('signing') {
+              secure_ab_signing = readJSON(text: artifactSupport.run_cmd('select-pkcs11-node secure-ab'), returnPojo: true)
+            }
+            def certificates = secure_ab_signing.certificates
+            sh """
+              config_dir=${artifactSupport.shell_quote(secure_ab_config_dir)}
+              mkdir -p "\$config_dir"
+              openssl x509 -in ${artifactSupport.shell_quote(certificates.uefi.pk)} -out "\$config_dir/PK.crt"
+              openssl x509 -in ${artifactSupport.shell_quote(certificates.uefi.kek)} -out "\$config_dir/KEK.crt"
+              cp ${artifactSupport.shell_quote(certificates.uefi.db)} "\$config_dir/db.crt"
+              openssl x509 -in "\$config_dir/db.crt" -noout
+
+              tmpdir=\$(mktemp -d)
+              trap 'rm -rf "\$tmpdir"' EXIT
+              openssl x509 -in ${artifactSupport.shell_quote(certificates.ota)} -pubkey -noout > "\$tmpdir/update.pem"
+              openssl pkey -pubin -in "\$tmpdir/update.pem" -outform DER -out "\$tmpdir/update.der"
+              # Ed25519 SubjectPublicKeyInfo is a fixed 12-byte header followed by the raw key.
+              test "\$(od -An -tx1 -N12 "\$tmpdir/update.der" | tr -d ' \\n')" = 302a300506032b6570032100
+              test "\$(wc -c < "\$tmpdir/update.der")" -eq 44
+              tail -c 32 "\$tmpdir/update.der" > "\$config_dir/update.pub"
+            """
+            certificates.uefi.db = "${secure_ab_config_dir}/db.crt"
+            writeFile(
+              file: "${secure_ab_config_dir}/config.json",
+              text: JsonOutput.prettyPrint(JsonOutput.toJson([
+                schema_version: 1,
+                trust: 'external',
+                generation: 1,
+                inject_boot_health_failure: false,
+              ]))
+            )
+            secure_ab_override = "--override-input secure-ab-build-config " +
+              artifactSupport.shell_quote("path:${secure_ab_config_dir}")
+          }
+        }
         lock(label: 'nix-build', quantity: 1) {
           stage("Build ${build_shortname}") {
             sh "mkdir -v -p ${output}"
@@ -267,7 +279,7 @@ def create_pipeline(
                   ${store_args} \
                   --json \
                   --no-link \
-                  ${target_config.get('secure_ab', false) ? secure_ab_override : ''} \
+                  ${secure_ab_override} \
                   .#${build_target_name}
               """,
               returnStdout: true
@@ -426,10 +438,11 @@ def create_pipeline(
               mkdir -p '${tmpdir}'
             """
 
-            withRedundancyRouter('uefi') { ctx ->
+            withRedundancyRouter('uefi', secure_ab_signing) { ctx ->
               uefi_signing.started_on = artifactSupport.run_cmd('date -u +%Y-%m-%dT%H:%M:%SZ')
+              uefi_signing.certificate = ctx.certificates.uefi.db
               sh """
-                ${artifactSupport.shell_quote(uefi_signing.signer_path)} "${env.JENKINS_UEFI_CERTIFICATE_FILE}" \
+                ${artifactSupport.shell_quote(uefi_signing.signer_path)} ${artifactSupport.shell_quote(uefi_signing.certificate)} \
                   "${ctx.uri}" \
                   ${artifactSupport.shell_quote("${unsigned_dir}/${signer_input}")} \
                   '${tmpdir}'
@@ -469,7 +482,7 @@ def create_pipeline(
               """)
 
               def ota_signing_ctx = null
-              withRedundancyRouter('ota') { ctx ->
+              withRedundancyRouter('ota', secure_ab_signing + [uri: secure_ab_signing.otaUri]) { ctx ->
                 sh(label: 'Sign finalized OTA manifest', script: """
                   openssl pkeyutl -sign -rawin \
                     -inkey "${ctx.uri}" \
@@ -531,8 +544,8 @@ def create_pipeline(
                   ],
                   [uri: uefi_signing.signer_path, digest: [sha256: artifactSupport.sha256(uefi_signing.signer_path)]],
                   [
-                    uri: env.JENKINS_UEFI_CERTIFICATE_FILE,
-                    digest: [sha256: artifactSupport.sha256(env.JENKINS_UEFI_CERTIFICATE_FILE)],
+                    uri: uefi_signing.certificate,
+                    digest: [sha256: artifactSupport.sha256(uefi_signing.certificate)],
                   ],
                 ],
               ],

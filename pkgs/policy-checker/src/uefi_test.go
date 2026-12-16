@@ -68,7 +68,6 @@ func TestUEFIProvenance(t *testing.T) {
 	}
 	trust := t.TempDir()
 	write(t, filepath.Join(trust, "verify-signature"), append([]byte("#!"+bash+"\n"), script...), 0o755)
-	write(t, filepath.Join(trust, "certificates.json"), []byte(`{"NetHSM":["`+trust+`"]}`), 0o644)
 	t.Setenv("PATH", trust+":"+os.Getenv("PATH"))
 	t.Setenv("SIGNATURE_CERTIFICATE_DIRECTORIES_FILE", filepath.Join(trust, "certificates.json"))
 
@@ -81,9 +80,24 @@ func TestUEFIProvenance(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	certPath := filepath.Join(trust, "DB.pem")
+	certPath := filepath.Join(trust, "uae", "uefi-ghaf-db.pem")
 	certPEM := pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: certificate})
 	write(t, certPath, certPEM, 0o644)
+	otherCertPath := filepath.Join(trust, "tampere", "uefi-ghaf-db.pem")
+	key.SerialNumber = big.NewInt(2)
+	otherCert, err := x509.CreateCertificate(rand.Reader, key, key, public, private)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, otherCertPath, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: otherCert}), 0o644)
+	certificateDirectories, err := json.Marshal(map[string][]string{
+		"NetHSM":  {trust},
+		"YubiHSM": {filepath.Dir(otherCertPath), filepath.Dir(certPath)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(trust, "certificates.json"), certificateDirectories, 0o644)
 	for _, env := range []string{"release", "prod", "dev"} {
 		write(t, filepath.Join(trust, "GhafInfraSignProv-"+env+".pem"), certPEM, 0o644)
 	}
@@ -179,6 +193,14 @@ func TestUEFIProvenance(t *testing.T) {
 			if requested {
 				signerPath := "/nix/store/" + strings.Repeat("a", 32) + "-" + build.signer + "/bin/" + build.signer
 				signerDependency := map[string]any{"uri": signerPath, "digest": map[string]any{"sha256": strings.Repeat("b", 64)}}
+				signedCertPath := otherCertPath
+				if sysupdate {
+					signedCertPath = certPath
+				}
+				certDigest := digest(t, signedCertPath)
+				certDependency := map[string]any{
+					"uri": "/etc/jenkins/DB.pem", "digest": map[string]any{"sha256": certDigest},
+				}
 				uefiBuild := map[string]any{
 					"buildType":          "https://github.com/tiiuae/ghaf-infra/blob/main/slsa/v1.0/L1/uefi-buildtype.md",
 					"internalParameters": map[string]any{"signer": build.signer, "signing_key": "pkcs11:token=YubiHSM;object=uefi-ghaf-db"},
@@ -187,10 +209,17 @@ func TestUEFIProvenance(t *testing.T) {
 						nixOutput,
 						map[string]any{"uri": nixEntry["path"], "digest": nixEntry["digest"]},
 						signerDependency,
-						map[string]any{"uri": "/etc/jenkins/DB.pem", "digest": map[string]any{"sha256": digest(t, certPath)}},
+						certDependency,
 					},
 				}
 				uefiSubjects := []any{map[string]any{"name": build.artifact, "digest": artifactDigest}}
+				certDependency["digest"] = map[string]any{"sha256": strings.Repeat("c", 64)}
+				attest("uefi_provenance", uefiBuild, uefiSubjects)
+				err := verifyBundleProvenance(dir, manifest, policy, bundleVerification{})
+				if err == nil || !strings.Contains(err.Error(), "No trusted certificate matches the digest") {
+					t.Fatalf("expected untrusted UEFI certificate to be rejected, got %v", err)
+				}
+				certDependency["digest"] = map[string]any{"sha256": certDigest}
 				attest("uefi_provenance", uefiBuild, uefiSubjects)
 				if sysupdate {
 					for _, test := range []struct {
@@ -203,7 +232,7 @@ func TestUEFIProvenance(t *testing.T) {
 						original := signerDependency[test.field]
 						signerDependency[test.field] = test.value
 						attest("uefi_provenance", uefiBuild, uefiSubjects)
-						err := verifyBundleProvenance(dir, manifest, policy, certPath, bundleVerification{})
+						err := verifyBundleProvenance(dir, manifest, policy, bundleVerification{})
 						if err == nil || !strings.Contains(err.Error(), test.errorText) {
 							t.Fatalf("invalid signer dependency %s: got %v, want %s", test.field, err, test.errorText)
 						}
@@ -214,14 +243,14 @@ func TestUEFIProvenance(t *testing.T) {
 			}
 
 			if build.env == "release" {
-				if err := verifyReleaseProvenance(dir, build.target, manifest, releasePolicy, policyPath, certPath, false); err != nil {
+				if err := verifyReleaseProvenance(dir, build.target, manifest, releasePolicy, policyPath, false); err != nil {
 					t.Fatal(err)
 				}
-			} else if err := verifyBundleProvenance(dir, manifest, policy, certPath, bundleVerification{requireUEFI: requested, fresh: true}); err != nil {
+			} else if err := verifyBundleProvenance(dir, manifest, policy, bundleVerification{requireUEFI: requested, fresh: true}); err != nil {
 				t.Fatal(err)
 			}
 			if build.env == "dev" {
-				err := verifyReleaseProvenance(dir, build.target, manifest, releasePolicy, policyPath, certPath, false)
+				err := verifyReleaseProvenance(dir, build.target, manifest, releasePolicy, policyPath, false)
 				if err == nil || !strings.Contains(err.Error(), "unauthorized release signing key") {
 					t.Fatalf("release check should reject dev provenance, got %v", err)
 				}
@@ -230,18 +259,18 @@ func TestUEFIProvenance(t *testing.T) {
 				return
 			}
 			flash := bundleVerification{file: artifact, requireUEFI: requested, fresh: requested}
-			if err := verifyBundleProvenance(dir, manifest, policy, certPath, flash); err != nil {
+			if err := verifyBundleProvenance(dir, manifest, policy, flash); err != nil {
 				t.Fatal(err)
 			}
 			if build.target != laptop {
 				return
 			}
 			if !requested {
-				err := verifyBundleProvenance(dir, manifest, policy, certPath, bundleVerification{file: artifact, fresh: true})
+				err := verifyBundleProvenance(dir, manifest, policy, bundleVerification{file: artifact, fresh: true})
 				if err == nil || !strings.Contains(err.Error(), "Nix provenance trust policy failed") {
 					t.Fatalf("freshness check should reject historical provenance, got %v", err)
 				}
-				err = verifyBundleProvenance(dir, manifest, policy, certPath, bundleVerification{file: artifact, requireUEFI: true})
+				err = verifyBundleProvenance(dir, manifest, policy, bundleVerification{file: artifact, requireUEFI: true})
 				if err == nil || !strings.Contains(err.Error(), "authenticated UEFI signing request is required") {
 					t.Fatalf("Secure Boot check should require UEFI provenance, got %v", err)
 				}
@@ -250,19 +279,19 @@ func TestUEFIProvenance(t *testing.T) {
 				write(t, filepath.Join(dir, otherPath), []byte("build output"), 0o644)
 				image := manifest["image"].(map[string]any)
 				image["path"] = otherPath
-				err = verifyReleaseProvenance(dir, build.target, manifest, releasePolicy, policyPath, certPath, false)
+				err = verifyReleaseProvenance(dir, build.target, manifest, releasePolicy, policyPath, false)
 				if err == nil || !strings.Contains(err.Error(), "signed Nix provenance does not identify flash image") {
 					t.Fatalf("release check should require the signed image path, got %v", err)
 				}
 				image["path"] = artifact
 			}
 			write(t, filepath.Join(dir, artifact), []byte("image from another build"), 0o644)
-			err := verifyBundleProvenance(dir, manifest, policy, certPath, flash)
+			err := verifyBundleProvenance(dir, manifest, policy, flash)
 			if err == nil || !strings.Contains(err.Error(), "SHA-256 mismatch") {
 				t.Fatalf("flash check should reject an image from another build, got %v", err)
 			}
 			if !requested {
-				err := verifyReleaseProvenance(dir, build.target, manifest, releasePolicy, policyPath, certPath, false)
+				err := verifyReleaseProvenance(dir, build.target, manifest, releasePolicy, policyPath, false)
 				if err == nil || !strings.Contains(err.Error(), "Nix provenance image SHA-256 mismatch") {
 					t.Fatalf("release check should reject an image from another build, got %v", err)
 				}
@@ -282,10 +311,10 @@ func TestUEFIProvenance(t *testing.T) {
 				if err := os.Symlink(storeFile, filepath.Join(dir, artifact)); err != nil {
 					t.Fatal(err)
 				}
-				if err := verifyReleaseProvenance(dir, build.target, manifest, releasePolicy, policyPath, certPath, true); err != nil {
+				if err := verifyReleaseProvenance(dir, build.target, manifest, releasePolicy, policyPath, true); err != nil {
 					t.Fatalf("local release check should accept a matching Nix store link: %v", err)
 				}
-				err = verifyReleaseProvenance(dir, build.target, manifest, releasePolicy, policyPath, certPath, false)
+				err = verifyReleaseProvenance(dir, build.target, manifest, releasePolicy, policyPath, false)
 				if err == nil || !strings.Contains(err.Error(), "artifact must be a file within the bundle") {
 					t.Fatalf("archive check should require an image inside the bundle, got %v", err)
 				}

@@ -4,6 +4,7 @@
   config,
   inputs,
   lib,
+  pkgs,
   self,
   ...
 }:
@@ -37,16 +38,9 @@
 
   services.ghaf-jenkins = {
     signing.enable = true;
-    signing.proxy.endpoints = lib.mkForce [
-      {
-        name = "uae";
-        socket = "tls://uae-nethsm-gateway.sumu.vedenemo.dev:2345";
-      }
-      {
-        name = "tampere";
-        socket = "tls://nethsm-gateway.sumu.vedenemo.dev:2345";
-      }
-    ];
+    signing.proxy.endpoints = lib.mkForce (
+      lib.reverseList (import ../../../hetzci/signing-endpoints.nix { inherit config inputs pkgs; })
+    );
     envType = "prod";
     url = "https://ci-prod.uaenorth.cloudapp.azure.com";
     registry = {

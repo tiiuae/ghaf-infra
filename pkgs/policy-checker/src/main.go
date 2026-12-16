@@ -122,8 +122,8 @@ func fileSHA256(path string) (string, error) {
 	return hex.EncodeToString(hash.Sum(nil)), nil
 }
 
-func verifySignature(mode string, artifact string, signature string, signingKey string) error {
-	cmd := exec.Command("verify-signature", mode, artifact, signature, signingKey)
+func runSignatureVerifier(args ...string) error {
+	cmd := exec.Command("verify-signature", args...)
 	var stderr bytes.Buffer
 	var stdout bytes.Buffer
 	cmd.Stderr = &stderr
@@ -274,7 +274,7 @@ func verifyFileSignature(mode string, artifact string, signature string, signing
 		result["error"] = "missing signing key metadata"
 		return result
 	}
-	if err := verifySignature(mode, artifact, signature, signingKey); err != nil {
+	if err := runSignatureVerifier(mode, artifact, signature, signingKey); err != nil {
 		result["error"] = err.Error()
 		return result
 	}
@@ -425,7 +425,6 @@ func evaluateReleasePolicy(
 	ociResultPath string,
 	policyPath string,
 	provenancePolicyPath string,
-	certificate string,
 ) (map[string]any, bool, error) {
 	policyDigest, err := fileSHA256(policyPath)
 	if err != nil {
@@ -444,7 +443,7 @@ func evaluateReleasePolicy(
 	}
 
 	chain := map[string]any{"verified": false}
-	if err := verifyReleaseProvenance(targetDir, stringAt(manifest, "target"), manifest, policy, provenancePolicyPath, certificate, true); err != nil {
+	if err := verifyReleaseProvenance(targetDir, stringAt(manifest, "target"), manifest, policy, provenancePolicyPath, true); err != nil {
 		chain["error"] = err.Error()
 		fmt.Printf("Release provenance verification failed: %s\n", err)
 	} else {
@@ -532,7 +531,7 @@ func runProvenanceAction(cmd *cli.Command) error {
 			return errors.New("trust policy requires verified signature, but no signing key was provided")
 		}
 		fmt.Println("Verifying signature")
-		if err := verifySignature("provenance", provenanceFile, provenanceSignature, provenanceSigningKey); err != nil {
+		if err := runSignatureVerifier("provenance", provenanceFile, provenanceSignature, provenanceSigningKey); err != nil {
 			return err
 		}
 	}
@@ -582,7 +581,6 @@ func releaseCommand() *cli.Command {
 				Value: "/etc/jenkins/provenance-trust-policy.yaml",
 				Usage: "Provenance trust policy `FILE`.",
 			},
-			uefiCertificateFlag(),
 		},
 		Arguments: []cli.Argument{
 			&cli.StringArg{
@@ -600,7 +598,6 @@ func releaseCommand() *cli.Command {
 				cmd.String("oci-result"),
 				cmd.String("policy"),
 				cmd.String("provenance-policy"),
-				cmd.String("certificate"),
 			)
 			if err != nil {
 				return err

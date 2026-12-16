@@ -79,7 +79,7 @@ services.ghaf-jenkins.signing = {
     # identity defaults to networking.hostName
   };
   keys.provenance = [ "pkcs11:token=ci;object=provenance" ];
-  # Set signing.certificates.uefi.db when keys.uefi is configured.
+  # Set certificates.uefi.db on each endpoint that serves keys.uefi.
 };
 ```
 
@@ -87,23 +87,23 @@ The caller must make the PIN and proxy PSK files readable by `jenkins` and
 keep their contents out of the Nix store. The module exposes the selected
 library as `JENKINS_PKCS11_MODULE`, the PIN file as `JENKINS_SIGNING_PIN_FILE`,
 and an ordered, purpose-keyed JSON map of key URIs via
-`JENKINS_SIGNING_KEYS_FILE`. Proxy endpoints are published via
-`JENKINS_PKCS11_ENDPOINTS_FILE`. The pipeline calls `select-pkcs11-node PURPOSE`
-with `provenance`, `image`, `uefi`, or `release`. Release-policy
+`JENKINS_SIGNING_KEYS_FILE`. Proxy endpoints and their certificate paths are
+published via `JENKINS_PKCS11_ENDPOINTS_FILE`. Direct signing publishes any
+configured certificates via `JENKINS_SIGNING_CERTIFICATES_FILE`. The pipeline calls
+`select-pkcs11-node PURPOSE`
+with `provenance`, `image`, `uefi`, `secure-ab`, or `release`. Release-policy
 attestations use `signing.keys.release`. The selector tries each configured key URI
 in order, trying all proxy endpoints in their configured order before moving to
-the next key. With a direct PKCS#11 library, it probes each key once without
-proxy endpoints. It returns the first working URI, socket, and region as JSON.
-The selector is executed, not sourced; token and region overrides are no longer
-supported. The first configured endpoint is also the default proxy socket.
-Set `signing.certificates.uefi.db` to the public certificate
-matching the UEFI key; Jenkins receives it as `JENKINS_UEFI_CERTIFICATE_FILE`.
-For secure A/B builds, also set `signing.certificates.uefi.pk`,
-`signing.certificates.uefi.kek`, and `signing.certificates.ota` (Ed25519).
-These public certificates must be available at Nix build time. The Jenkins
-module creates the public trust directory and exports it as
-`JENKINS_SECURE_AB_TRUST_DIR`.
-Jenkins supplies the generation in a per-run `config.json`.
+the next key. With a direct PKCS#11 library, it probes each key once. It returns
+the first working URI as JSON, with the socket and region for proxy signing.
+The first configured endpoint is also the default proxy socket.
+Set `certificates.uefi.db` on each proxy endpoint to the public certificate
+matching its UEFI key. For direct signing, set `signing.certificates.uefi.db`.
+For Secure A/B builds, also set `uefi.pk`, `uefi.kek`, and `ota` (Ed25519) in
+the same certificate set. `select-pkcs11-node secure-ab` returns the
+certificate paths and selects a gateway with both private keys. Jenkins uses
+those certificates to generate the public trust and `config.json` for each
+build, then signs through the selected gateway.
 The existing pipelines still disable signing when `CI_ENV=vm`. Signature
 verification uses a shared toolset configured independently through
 `verificationTools`; see [consumer configuration](../../docs/jenkins-consumers.md#signature-verification).
