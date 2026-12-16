@@ -512,8 +512,15 @@ expectFailure('no_image and image_path are mutually exclusive') {
   ], true, 'prod', 'prod')
 }
 
-def sysupdateConfig = [target: sampleTestTarget, sysupdate: true, secure_ab: true, uefisign: true]
+def secureAbConfig = [target: sampleTestTarget, secure_ab: true, uefisign: true]
+def sysupdateConfig = secureAbConfig + [sysupdate: true]
+assert pipelineModel.normalize_build_config(secureAbConfig, true, 'prod', 'prod').uefi_sign_requested
 assert pipelineModel.normalize_build_config(sysupdateConfig, true, 'prod', 'prod').sysupdate
+[secureAbConfig, sysupdateConfig].each { config ->
+  expectFailure('Secure A/B builds require an image output and UEFI/OTA signing') {
+    pipelineModel.normalize_build_config(config + [uefisign: false], true, 'prod', 'prod')
+  }
+}
 expectFailure('sysupdate builds cannot define image_path') {
   pipelineModel.normalize_build_config(sysupdateConfig + [image_path: 'disk.img'], true, 'prod', 'prod')
 }

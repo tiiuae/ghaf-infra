@@ -704,9 +704,12 @@ def normalize_build_config(
     fail("Invalid config for '${targetName}': sysupdate builds cannot define image_path")
   }
   def uefiSignRequested = normalized.get('uefisign', false) || normalized.get('uefisigniso', false)
-  if (normalized.sysupdate &&
-      (!normalized.get('secure_ab', false) || normalized.no_image || !signingPossible || !uefiSignRequested)) {
+  if (normalized.sysupdate && !normalized.get('secure_ab', false)) {
     fail("Sysupdate builds require secure_ab and UEFI/OTA signing")
+  }
+  if (normalized.get('secure_ab', false) &&
+      (normalized.no_image || !signingPossible || !uefiSignRequested)) {
+    fail("Secure A/B builds require an image output and UEFI/OTA signing")
   }
   normalized.uefi_sign_requested = uefiSignRequested
   normalized.provenance_requested = normalized.get('provenance', true)

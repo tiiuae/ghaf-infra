@@ -28,7 +28,8 @@ Signing operations can be done from Hetzner CI, with configured pkcs11-proxy.
 Jenkins uses `select-pkcs11-node` to choose a signing endpoint. SLSA signing
 tries the `NetHSM` token on the Tampere and UAE gateways; UEFI signing uses
 `YubiHSM`. YubiHSM currently has no SLSA keys. The selector uses the first
-gateway that holds the requested key. The UAE controller configures
+gateway that holds the requested private key and returns the matching DB
+certificate for UEFI signing. The UAE controller configures
 `signing.proxy.endpoints` with the UAE gateway first.
 `nethsm-gateway-dev` is not part of this selection. Each probe has a
 default 75-second timeout to allow Nebula tunnels to recover; healthy probes
@@ -36,7 +37,8 @@ return immediately. 75 seconds covers Linux's last SYN retry (about 67 seconds
 with default `tcp_syn_retries` and `tcp_syn_linear_timeouts`) plus a short
 margin for TLS and key lookup. It is a recovery budget, not a guarantee.
 
-Each signing step re-runs selection under the controller-wide `signing` lock.
+Signing runs under the controller-wide `signing` lock. Secure A/B builds select
+their gateway before building. Other signing steps select a gateway when they run.
 With one configured key URI and two proxy endpoints, two probes that reach
 the timeout take about two and a half minutes before selection fails, and queued signing
 steps can accumulate these waits. The timeout bounds endpoint selection, not
@@ -62,16 +64,17 @@ Image and provenance keys are suffixed with the CI environment name
 - `GhafInfraSignReleasePolicy`: EDDSA, the dedicated release-policy
   attestation key, selected through the `release` signing purpose
 
-`GhafInfraSignReleasePolicy` has no environment suffix. Its certificate is
-currently published in the Tampere NetHSM directory.
+`GhafInfraSignReleasePolicy` has no environment suffix. Each site's NetHSM
+directory contains its release-policy certificate.
 
 Jenkins records the PKCS#11 URI of the key that signed each artifact as
 `signing_key` in the artifact manifest. `verify-signature` extracts its token
 and object name, then tries `<object>.pem` in each configured certificate
-directory for that token. The Ghaf defaults include both Tampere and UAE
-NetHSM directories from `ghaf-infra-pki`. The same URI can identify different
-regional keys; verification succeeds when either trusted certificate verifies
-the signature. It needs no HSM connection or gateway address.
+directory for that token. The Ghaf defaults include NetHSM and UEFI DB
+certificates from both sites. The same URI can identify different regional
+keys, so verification tries all matching certificates. For the UEFI
+provenance's certificate dependency, it matches the recorded SHA-256 digest.
+Verification needs no HSM connection or gateway address.
 
 The verifier, `policy-checker`, and `archive-ghaf-release` are built together
 with one certificate configuration. Controllers, test agents, and standalone
@@ -149,9 +152,9 @@ holds the keys you need, `nethsm-gateway` for production:
 get-secureboot-keys /path/to/output
 ```
 
-The public certificates used for build-time signing are distributed via the
-`ghaf-infra-pki` flake input (`yubi-uefi-pki` package). The Jenkins signing
-configuration points directly to the certificate in that package.
+The `ghaf-infra-pki` flake input supplies the UEFI certificates in the
+`yubi-uefi-pki` (Tampere) and `yubi-uefi-pki-masdar` (UAE) packages. It
+supplies both sites' OTA certificates in `slsa-pki`.
 
 ### Signing tools
 
@@ -173,10 +176,18 @@ These tools use the same PKCS#11 proxy connection as SLSA signing to access
 the HSM keys. Jenkins signs with the DB key `uefi-ghaf-db`, selected through
 `select-pkcs11-node` like the SLSA keys.
 
-For sysupdate targets marked `secure_ab`, Jenkins signs the finalized manifest with the dedicated
-`GhafInfraSignOta-${CI_ENV}` Ed25519 key through the `ota` PKCS#11 router. It
+For `secure_ab` targets, Jenkins selects a gateway with both the UEFI DB key and
+the `GhafInfraSignOta-${CI_ENV}` Ed25519 key, embeds that site's public trust in the
+build, and uses that gateway for both signatures. The Secure A/B config stage
+generates the build's trust files from the selected gateway's configured public
+certificates. Jenkins
 requires a 64-byte signature and verifies it against the raw `update.pub` from
 the public configuration passed to the build. A mismatch fails the pipeline
 before publication. The verified signature is recorded in the manifest image's
 existing signature metadata and published as `<manifest>.sig`. Generic image
 signing skips this manifest and still signs the root, verity and UKI payloads.
+
+Tampere and UAE have distinct Secure Boot and OTA keys. A UAE Secure Boot image
+requires the UAE DB certificate on the target. An installed secure A/B system
+accepts updates signed with the trust embedded when it was built. If the selected
+gateway goes down during the build, a fresh build can select the other site's trust.

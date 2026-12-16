@@ -8,9 +8,11 @@ set -euo pipefail
 usage() {
   cat <<EOF
 Usage: $(basename "$0") MODE ARTIFACT SIGNATURE SIGNING_KEY
+       $(basename "$0") certificate SHA256 SIGNING_KEY
 
 Verify the signature of image, provenance, or release attestation file with the
 configured certificates named after the PKCS#11 key object in the manifest.
+The certificate mode checks the SHA-256 digest of a trusted certificate.
 
 Options:
   MODE: either 'provenance', 'release', or 'image'.
@@ -21,18 +23,18 @@ EOF
   exit 1
 }
 
-if [[ $# -ne 4 ]]; then
-  usage
-fi
-
-case "$1" in
-image | provenance | release) ;;
+case "${1:-}:$#" in
+image:4 | provenance:4 | release:4)
+  ARTIFACT=$2
+  SIGNATURE=$3
+  SIGNING_KEY=$4
+  ;;
+certificate:3)
+  [[ $2 =~ ^[0-9a-f]{64}$ ]] || usage
+  SIGNING_KEY=$3
+  ;;
 *) usage ;;
 esac
-
-ARTIFACT=$2
-SIGNATURE=$3
-SIGNING_KEY=$4
 
 if [[ $SIGNING_KEY != pkcs11:* ]]; then
   echo "Invalid signing key URI: $SIGNING_KEY" >&2
@@ -68,6 +70,13 @@ while IFS= read -r directory; do
   certificate_found=true
 
   case "$1" in
+  certificate)
+    if ! digest=$(sha256sum <"$CERT") || [[ ${digest%% *} != "$2" ]]; then
+      continue
+    fi
+    echo "Verified certificate digest: $CERT"
+    exit 0
+    ;;
   image)
     if ! openssl dgst -sha256 \
       -verify <(openssl x509 -pubkey -noout -in "$CERT" 2>/dev/null) \
@@ -88,6 +97,8 @@ done <<<"$directories"
 
 if [[ $certificate_found == false ]]; then
   echo "Certificate not found in configured directories: $object.pem (token=$token)" >&2
+elif [[ $1 == certificate ]]; then
+  echo "No trusted certificate matches the digest for: $SIGNING_KEY" >&2
 else
   echo "No trusted certificate verified the signature for: $SIGNING_KEY" >&2
 fi

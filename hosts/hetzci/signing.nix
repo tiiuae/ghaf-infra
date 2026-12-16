@@ -7,10 +7,6 @@
   lib,
   ...
 }:
-let
-  yubi-uefi-pki = inputs.ghaf-infra-pki.packages.${pkgs.stdenv.hostPlatform.system}.yubi-uefi-pki;
-  slsa-pki = inputs.ghaf-infra-pki.packages.${pkgs.stdenv.hostPlatform.system}.slsa-pki;
-in
 {
   config = lib.mkIf config.services.ghaf-jenkins.signing.enable {
     sops.secrets = {
@@ -28,26 +24,9 @@ in
 
     services.ghaf-jenkins.signing = {
       pinFile = config.sops.secrets.yubihsm-pin.path;
-      certificates = {
-        uefi = {
-          db = "${yubi-uefi-pki}/share/ghaf-infra-pki/uefi/DB.pem";
-          pk = "${yubi-uefi-pki}/share/ghaf-infra-pki/uefi/PK.pem";
-          kek = "${yubi-uefi-pki}/share/ghaf-infra-pki/uefi/KEK.pem";
-        };
-        ota = "${slsa-pki}/share/ghaf-infra-pki/slsa/nethsm-tampere-mca/GhafInfraSignOta-${config.services.ghaf-jenkins.envType}.pem";
-      };
       proxy = {
         enable = true;
-        endpoints = [
-          {
-            name = "tampere";
-            socket = "tls://nethsm-gateway.sumu.vedenemo.dev:2345";
-          }
-          {
-            name = "uae";
-            socket = "tls://uae-nethsm-gateway.sumu.vedenemo.dev:2345";
-          }
-        ];
+        endpoints = import ./signing-endpoints.nix { inherit config inputs pkgs; };
         tlsPskFile = config.sops.secrets.tls-pks-file.path;
       };
       keys = {

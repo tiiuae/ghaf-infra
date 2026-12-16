@@ -248,9 +248,10 @@ install packages from the same toolset. `policy-checker` and archiving select
 that toolset's verifier even when another verifier is on `PATH`. Configuration
 is embedded in the packages; environment variables do not override it.
 
-The defaults use both Ghaf NetHSM certificate directories. Supplying a custom
-toolset replaces those defaults completely. The release policy lists permitted
-signing keys by purpose:
+The defaults use both Ghaf NetHSM certificate directories and both UEFI DB
+certificates under `certificateDirectories.YubiHSM`. Supplying a custom toolset
+replaces those defaults completely. The release policy lists permitted signing
+keys by purpose:
 
 ```yaml
 signing_keys:
@@ -266,13 +267,11 @@ policy selected by `RELEASE_POLICY_FILE` (default:
 Configure the release-attestation signing URI under `signing.keys.release`;
 attestations must record that signer as `predicate.signing_key` before signing.
 Certificate changes require rolling out the updated toolset to every verifier.
-The default verifier uses the Ghaf UEFI DB certificate. For a custom signing
-installation, pass `uefiCertificate` to `mkVerificationTools` and configure the
-provenance policy's UEFI signing key and signer rules. A Jenkins
-controller uses its configured signing certificate for its own verification.
-Standalone invocations can set `JENKINS_UEFI_CERTIFICATE_FILE` or pass
-`--certificate` to `policy-checker`.
-UEFI and OTA boot trust remain configured separately under `signing.certificates`.
+For a custom UEFI signer, put the DB certificate in the directory for its token
+and name it after the key object. For the Ghaf key, use `uefi-ghaf-db.pem` in a
+directory listed in `certificateDirectories.YubiHSM`. Configure the provenance
+policy to authorize the signer. The verifier compares the SHA-256 digest in the
+UEFI provenance with the matching trusted certificate.
 
 ## Publishing and target selection
 

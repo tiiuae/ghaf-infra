@@ -81,7 +81,7 @@ func verifiedStatement(dir, role string, attestation any, policy TrustPolicy) (m
 	if err != nil {
 		return nil, "", err
 	}
-	if err := verifySignature("provenance", filepath.Join(dir, path), signatureFile, key); err != nil {
+	if err := runSignatureVerifier("provenance", filepath.Join(dir, path), signatureFile, key); err != nil {
 		return nil, "", fmt.Errorf("%s: %w", role, err)
 	}
 	statement, err := readJSON(filepath.Join(dir, path))
@@ -104,7 +104,7 @@ type bundleVerification struct {
 	localRelease bool
 }
 
-func verifyBundleProvenance(dir string, manifest map[string]any, policy TrustPolicy, certificate string, options bundleVerification) error {
+func verifyBundleProvenance(dir string, manifest map[string]any, policy TrustPolicy, options bundleVerification) error {
 	attestations, _ := manifest["attestations"].(map[string]any)
 	nixEntry := attestations["provenance"]
 	nix, nixDigest, err := verifiedStatement(dir, "Nix provenance", nixEntry, policy)
@@ -221,15 +221,12 @@ func verifyBundleProvenance(dir string, manifest map[string]any, policy TrustPol
 	if !sha256Hex.MatchString(stringAt(signerDependency, "digest", "sha256")) {
 		return errors.New("UEFI signer dependency must record a SHA-256 digest")
 	}
-	if certificate == "" {
-		return errors.New("no local UEFI certificate configured")
+	certDigest := stringAt(certDependency, "digest", "sha256")
+	if stringAt(certDependency, "uri") == "" || !sha256Hex.MatchString(certDigest) {
+		return errors.New("UEFI certificate dependency must record a URI and SHA-256 digest")
 	}
-	certDigest, err := fileSHA256(certificate)
-	if err != nil {
-		return fmt.Errorf("reading local UEFI certificate: %w", err)
-	}
-	if stringAt(certDependency, "uri") == "" || stringAt(certDependency, "digest", "sha256") != certDigest {
-		return errors.New("UEFI certificate dependency does not match the local certificate")
+	if err := runSignatureVerifier("certificate", certDigest, stringAt(uefiBuild, "internalParameters", "signing_key")); err != nil {
+		return fmt.Errorf("UEFI certificate dependency: %w", err)
 	}
 
 	signedSubjects, _ := uefi["subject"].([]any)
@@ -303,7 +300,7 @@ func verifyBundleProvenance(dir string, manifest map[string]any, policy TrustPol
 	return nil
 }
 
-func verifyReleaseProvenance(dir, target string, manifest map[string]any, releasePolicy TrustPolicy, policyPath, certificate string, localBuild bool) error {
+func verifyReleaseProvenance(dir, target string, manifest map[string]any, releasePolicy TrustPolicy, policyPath string, localBuild bool) error {
 	_, requestRecorded := manifest["uefi_sign_requested"]
 	attestations, _ := manifest["attestations"].(map[string]any)
 	_, hasUEFI := attestations["uefi_provenance"]
@@ -330,15 +327,7 @@ func verifyReleaseProvenance(dir, target string, manifest map[string]any, releas
 			return fmt.Errorf("%s: %w", role, err)
 		}
 	}
-	return verifyBundleProvenance(dir, manifest, policy, certificate, bundleVerification{localRelease: localBuild})
-}
-
-func uefiCertificateFlag() cli.Flag {
-	return &cli.StringFlag{
-		Name:    "certificate",
-		Usage:   "Locally trusted UEFI signing certificate `FILE`.",
-		Sources: cli.EnvVars("JENKINS_UEFI_CERTIFICATE_FILE"),
-	}
+	return verifyBundleProvenance(dir, manifest, policy, bundleVerification{localRelease: localBuild})
 }
 
 func uefiCommand() *cli.Command {
@@ -347,7 +336,6 @@ func uefiCommand() *cli.Command {
 		Usage: "Verify bound build provenance and the UEFI signing chain when requested",
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: "policy", Required: true, Usage: "Provenance trust policy `FILE`."},
-			uefiCertificateFlag(),
 			&cli.StringFlag{Name: "file", Usage: "Target-relative output `FILE` to verify. Defaults to all UEFI signer outputs or the manifest image for non-UEFI builds."},
 			&cli.BoolFlag{Name: "require-uefi", Usage: "Require an authenticated UEFI signing request."},
 			&cli.BoolFlag{Name: "fresh", Usage: "Apply the provenance freshness criteria."},
@@ -372,13 +360,13 @@ func uefiCommand() *cli.Command {
 				if err != nil {
 					return err
 				}
-				return verifyReleaseProvenance(dir, cmd.String("release-target"), manifest, policy, cmd.String("policy"), cmd.String("certificate"), false)
+				return verifyReleaseProvenance(dir, cmd.String("release-target"), manifest, policy, cmd.String("policy"), false)
 			}
 			policy, err := readPolicy(cmd.String("policy"))
 			if err != nil {
 				return err
 			}
-			return verifyBundleProvenance(dir, manifest, policy, cmd.String("certificate"), bundleVerification{
+			return verifyBundleProvenance(dir, manifest, policy, bundleVerification{
 				file:        cmd.String("file"),
 				requireUEFI: cmd.Bool("require-uefi"),
 				fresh:       cmd.Bool("fresh"),
