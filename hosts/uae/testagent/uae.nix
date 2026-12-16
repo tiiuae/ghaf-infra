@@ -18,6 +18,7 @@ let
     "wifi-password"
     "pi-login"
     "pi-pass"
+    "wireguard-config"
   ];
 in
 {
