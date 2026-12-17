@@ -13,11 +13,6 @@
     ./disk-config.nix
   ];
 
-  disabledModules = [
-    ../../../users/teams/devenv.nix
-    ../../../users/teams/testers.nix
-  ];
-
   sops.defaultSopsFile = ./secrets.yaml;
 
   system.stateVersion = "23.11";

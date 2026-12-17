@@ -26,6 +26,8 @@ in
     ../cloud.nix
     ../signing.nix
     self.nixosModules.baseline-reset
+    self.nixosModules.team-devenv
+    self.nixosModules.team-testers
   ];
 
   system.stateVersion = lib.mkForce "25.11";

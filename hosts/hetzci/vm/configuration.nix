@@ -4,6 +4,7 @@
   config,
   lib,
   pkgs,
+  self,
   ...
 }:
 {
@@ -12,6 +13,8 @@
     ../common.nix
     ../remote-builders.nix
     ../signing.nix
+    self.nixosModules.team-devenv
+    self.nixosModules.team-testers
   ];
 
   system.stateVersion = lib.mkForce "25.05";

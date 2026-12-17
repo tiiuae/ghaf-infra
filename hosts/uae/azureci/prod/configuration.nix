@@ -18,6 +18,8 @@
     ../../../hetzci/common.nix
     ../../../hetzci/signing.nix
     inputs.disko.nixosModules.disko
+    self.nixosModules.team-devenv
+    self.nixosModules.team-testers
   ];
 
   # this server has been initialized with 25.05 with nixos-anywhere

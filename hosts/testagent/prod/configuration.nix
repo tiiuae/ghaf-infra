@@ -12,6 +12,8 @@
     self.nixosModules.scheduled-deployment
     ../finland.nix
     ./hardware-configuration.nix
+    self.nixosModules.team-devenv
+    self.nixosModules.team-testers
   ];
 
   sops.defaultSopsFile = ./secrets.yaml;

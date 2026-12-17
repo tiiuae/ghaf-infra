@@ -40,8 +40,6 @@ in
     nebula
     common
     openssh
-    team-devenv
-    team-testers
   ]);
 
   services.testagent.testCredentialFiles = lib.genAttrs robotSecrets (
