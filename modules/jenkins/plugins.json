@@ -103,9 +103,9 @@
   },
   {
     "name": "commons-compress-api",
-    "version": "1.28.0-100.v784338f94806",
-    "url": "https://updates.jenkins.io/download/plugins/commons-compress-api/1.28.0-100.v784338f94806/commons-compress-api.hpi",
-    "sha256": "05qgcrhwyc7cv7m3wffhlgbsqaf9hb0rkf3m3z6gjf40xizl828h"
+    "version": "1.28.0-102.v104d2c701f9a_",
+    "url": "https://updates.jenkins.io/download/plugins/commons-compress-api/1.28.0-102.v104d2c701f9a_/commons-compress-api.hpi",
+    "sha256": "0mpkff5d8lrdd93clch0clanz25k9acm44c7aja389z58bvgj646"
   },
   {
     "name": "commons-lang3-api",
@@ -391,9 +391,9 @@
   },
   {
     "name": "lockable-resources",
-    "version": "1630.v143c1ce00b_b_5",
-    "url": "https://updates.jenkins.io/download/plugins/lockable-resources/1630.v143c1ce00b_b_5/lockable-resources.hpi",
-    "sha256": "13dsbn2l7ylpd5460p0q8b22cw9dvbb0jlbn9k08k92ir4mhidyr"
+    "version": "1633.vfa_1a_23e30db_2",
+    "url": "https://updates.jenkins.io/download/plugins/lockable-resources/1633.vfa_1a_23e30db_2/lockable-resources.hpi",
+    "sha256": "0xmn36mh41ixlvynibn4m5s6hychqjnn8sg6f26y9dgqs78pfl9m"
   },
   {
     "name": "mailer",
@@ -511,21 +511,21 @@
   },
   {
     "name": "pipeline-model-api",
-    "version": "2.2293.v6e7193cec599",
-    "url": "https://updates.jenkins.io/download/plugins/pipeline-model-api/2.2293.v6e7193cec599/pipeline-model-api.hpi",
-    "sha256": "0cy1njv53864m01khk0k25hjcpbd4p8fnbr87dla2qr8pxljmmyd"
+    "version": "2.2296.vdf475b_647b_d8",
+    "url": "https://updates.jenkins.io/download/plugins/pipeline-model-api/2.2296.vdf475b_647b_d8/pipeline-model-api.hpi",
+    "sha256": "0jzxqa0xf9s0fspz372nz44hy13xm14252wf86pj913i11b993sv"
   },
   {
     "name": "pipeline-model-definition",
-    "version": "2.2293.v6e7193cec599",
-    "url": "https://updates.jenkins.io/download/plugins/pipeline-model-definition/2.2293.v6e7193cec599/pipeline-model-definition.hpi",
-    "sha256": "14kz95y8p14gipmdhkr9ax1k4amg4i8ss83afg2wkvrzl7h64kwz"
+    "version": "2.2296.vdf475b_647b_d8",
+    "url": "https://updates.jenkins.io/download/plugins/pipeline-model-definition/2.2296.vdf475b_647b_d8/pipeline-model-definition.hpi",
+    "sha256": "0vpx21dgl7pysdfcls7n29b45k5v1w42l8cp75q02rlz7fdrl7hl"
   },
   {
     "name": "pipeline-model-extensions",
-    "version": "2.2293.v6e7193cec599",
-    "url": "https://updates.jenkins.io/download/plugins/pipeline-model-extensions/2.2293.v6e7193cec599/pipeline-model-extensions.hpi",
-    "sha256": "0q8qhcljy73n7zqhp0mi6ip9ik1zs16fq009mbnnlgziis9z1yq0"
+    "version": "2.2296.vdf475b_647b_d8",
+    "url": "https://updates.jenkins.io/download/plugins/pipeline-model-extensions/2.2296.vdf475b_647b_d8/pipeline-model-extensions.hpi",
+    "sha256": "0b9qfgr9f9fm90wcnq53ddsbrb495mvq0mfnqgfvdxwrkhlxbq0c"
   },
   {
     "name": "pipeline-rest-api",
@@ -541,9 +541,9 @@
   },
   {
     "name": "pipeline-stage-tags-metadata",
-    "version": "2.2293.v6e7193cec599",
-    "url": "https://updates.jenkins.io/download/plugins/pipeline-stage-tags-metadata/2.2293.v6e7193cec599/pipeline-stage-tags-metadata.hpi",
-    "sha256": "0y6ijp6afaqr1xgb2j45szqbsg8fh31bckyl02rp7chcqlgh2bq3"
+    "version": "2.2296.vdf475b_647b_d8",
+    "url": "https://updates.jenkins.io/download/plugins/pipeline-stage-tags-metadata/2.2296.vdf475b_647b_d8/pipeline-stage-tags-metadata.hpi",
+    "sha256": "0nd5wd05n33b3p7ch6mkswv03wskwz57p416br4j0samllsy9r4m"
   },
   {
     "name": "pipeline-stage-view",
@@ -565,9 +565,9 @@
   },
   {
     "name": "plugin-util-api",
-    "version": "7.1403.vd380b_c42e90c",
-    "url": "https://updates.jenkins.io/download/plugins/plugin-util-api/7.1403.vd380b_c42e90c/plugin-util-api.hpi",
-    "sha256": "01w3mlidqc0zfmfx49db2k3wrdvxdxp1l2cg5dffs4n0whp33sh6"
+    "version": "7.1450.v332b_9d8a_c2df",
+    "url": "https://updates.jenkins.io/download/plugins/plugin-util-api/7.1450.v332b_9d8a_c2df/plugin-util-api.hpi",
+    "sha256": "1hrqzfnf9jy3swii9544mhpjiwr1s4bldsbmyvd0si7xkq4kv8qk"
   },
   {
     "name": "prism-api",
@@ -685,9 +685,9 @@
   },
   {
     "name": "timestamper",
-    "version": "1.32",
-    "url": "https://updates.jenkins.io/download/plugins/timestamper/1.32/timestamper.hpi",
-    "sha256": "137bipk5683xwm66rydfhikfkvfcymjx9d0rc70qm8mdr2qn4x6x"
+    "version": "1042.v7996c05c9c96",
+    "url": "https://updates.jenkins.io/download/plugins/timestamper/1042.v7996c05c9c96/timestamper.hpi",
+    "sha256": "03m9rqa8zw7p12gng1y4l0qmjm5pap9amxfklma25nkls7nl1xjk"
   },
   {
     "name": "token-macro",
@@ -739,9 +739,9 @@
   },
   {
     "name": "workflow-basic-steps",
-    "version": "1129.v60e3c7e6654d",
-    "url": "https://updates.jenkins.io/download/plugins/workflow-basic-steps/1129.v60e3c7e6654d/workflow-basic-steps.hpi",
-    "sha256": "09vmg31fgmgw3brnlkh777jvc33n94y7w8v04lwgx7k5bgl1vw1b"
+    "version": "1135.va_71e373564a_3",
+    "url": "https://updates.jenkins.io/download/plugins/workflow-basic-steps/1135.va_71e373564a_3/workflow-basic-steps.hpi",
+    "sha256": "09hbyxzskkxykm7zzf4z9dg1pr4sybw1q471dgpr7r5nf8bh04dm"
   },
   {
     "name": "workflow-cps",
@@ -775,9 +775,9 @@
   },
   {
     "name": "workflow-step-api",
-    "version": "730.vdc9cb_b_1ea_43a_",
-    "url": "https://updates.jenkins.io/download/plugins/workflow-step-api/730.vdc9cb_b_1ea_43a_/workflow-step-api.hpi",
-    "sha256": "1pwglwf9ab5vi62vp1n4waymqvysh74hy2pjps4vz3y8dxjmvw7n"
+    "version": "741.v5263d8b_93a_2b_",
+    "url": "https://updates.jenkins.io/download/plugins/workflow-step-api/741.v5263d8b_93a_2b_/workflow-step-api.hpi",
+    "sha256": "14y30n0b4mzl6803j88kypyfv88mnzjpz2vj53f58gdj7cminvkl"
   },
   {
     "name": "workflow-support",
