@@ -18,7 +18,7 @@
     zot-registry
     openssh
     scheduled-deployment
-    team-devenv
+    team-release-admins
   ]);
 
   sops.defaultSopsFile = ./secrets.yaml;

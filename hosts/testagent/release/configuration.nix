@@ -8,8 +8,14 @@
 {
   imports = [
     self.nixosModules.testagent
+    self.nixosModules.team-release-operators
     ../finland.nix
     ./disk-config.nix
+  ];
+
+  disabledModules = [
+    ../../../users/teams/devenv.nix
+    ../../../users/teams/testers.nix
   ];
 
   sops.defaultSopsFile = ./secrets.yaml;

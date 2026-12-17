@@ -19,8 +19,10 @@
     user-pavelf = import ./pavelf.nix;
     user-xzr = import ./xzr.nix;
 
-    team-devenv = import ./teams/devenv.nix;
+    team-devenv = ./teams/devenv.nix;
     team-developers = import ./teams/developers.nix;
-    team-testers = import ./teams/testers.nix;
+    team-release-admins = ./teams/release-admins.nix;
+    team-release-operators = import ./teams/release-operators.nix;
+    team-testers = ./teams/testers.nix;
   };
 }
