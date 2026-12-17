@@ -221,6 +221,15 @@
     };
   };
 
+  hetzci-research = {
+    module = ./hetzci/research/configuration.nix;
+    system = "x86_64-linux";
+    machine = {
+      ip = "77.42.38.197";
+      publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKnfbnL6AIrmBvus0cXtpQGhPuHIW9DIuxaDmCeoAhDm";
+    };
+  };
+
   hetzci-vm = {
     kind = "vm";
     module = ./hetzci/vm/configuration.nix;
