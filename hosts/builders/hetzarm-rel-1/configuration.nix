@@ -18,7 +18,7 @@
     common
     openssh
     remote-builder
-    team-devenv
+    team-release-operators
   ]);
 
   system.stateVersion = "26.11";

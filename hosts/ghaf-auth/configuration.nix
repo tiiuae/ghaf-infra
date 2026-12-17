@@ -20,7 +20,7 @@
     nginx
     auth-server
     scheduled-deployment
-    team-devenv
+    team-release-admins
   ]);
 
   sops = {

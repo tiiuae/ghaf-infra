@@ -37,6 +37,12 @@ in
     ../cloud.nix
     ../signing.nix
     self.nixosModules.baseline-reset
+    self.nixosModules.team-release-operators
+  ];
+
+  disabledModules = [
+    ../../../users/teams/devenv.nix
+    ../../../users/teams/testers.nix
   ];
 
   system.stateVersion = "26.11";
