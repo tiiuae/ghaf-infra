@@ -19,8 +19,6 @@
     jenkins
     common
     openssh
-    team-devenv
-    team-testers
   ]);
 
   environment.systemPackages = with pkgs; [

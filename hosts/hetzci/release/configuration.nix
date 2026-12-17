@@ -40,11 +40,6 @@ in
     self.nixosModules.team-release-operators
   ];
 
-  disabledModules = [
-    ../../../users/teams/devenv.nix
-    ../../../users/teams/testers.nix
-  ];
-
   system.stateVersion = "26.11";
   networking.hostName = "hetzci-release";
   nix.caches = [

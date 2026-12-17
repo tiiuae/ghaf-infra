@@ -12,6 +12,8 @@
     self.nixosModules.testagent
     ../finland.nix
     ./disk-config.nix
+    self.nixosModules.team-devenv
+    self.nixosModules.team-testers
   ];
 
   sops.defaultSopsFile = ./secrets.yaml;

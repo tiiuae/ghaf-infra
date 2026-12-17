@@ -20,6 +20,8 @@ in
     ../remote-builders.nix
     ../cloud.nix
     ../signing.nix
+    self.nixosModules.team-devenv
+    self.nixosModules.team-testers
   ];
 
   # Leave room on the 256 MiB /boot to copy a new kernel before GRUB prunes old ones.
