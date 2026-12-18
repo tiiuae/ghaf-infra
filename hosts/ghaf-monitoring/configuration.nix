@@ -12,6 +12,8 @@
 let
   domain = "monitoring.vedenemo.dev";
   volumeMount = config.disko.devices.disk.data.content.mountpoint;
+  prometheusAddress = "${config.services.prometheus.listenAddress}:${toString config.services.prometheus.port}";
+  lokiAddress = "127.0.0.1:${toString config.services.loki.configuration.server.http_listen_port}";
 
   # these hosts will be monitored through ssh tunnel
   # populates known hosts as well as grafana scrape targets
@@ -149,6 +151,38 @@ in
     '';
   };
 
+  # Restrict Grafana egress away from cloud metadata, link-local, IPv6 loopback,
+  # and internal networks (Hetzner private eth1, Nebula, RFC1918). IPv4 loopback
+  # and public endpoints (GitHub OAuth, Slack, DNS) remain allowed.
+  systemd.services.grafana.serviceConfig.IPAddressDeny = [
+    "169.254.0.0/16"
+    "10.0.0.0/8"
+    "172.16.0.0/12"
+    "192.168.0.0/16"
+    "::1/128"
+    "fe80::/10"
+    "fc00::/7"
+  ];
+
+  # Restrict Grafana's loopback TCP egress to IPv4 Prometheus and Loki only so
+  # it cannot reach other local listeners (such as sshified:8888, Alloy:9999,
+  # or IPv6 loopback listeners). Rules stay active across firewall reloads and
+  # grafana-lo-out is replaced atomically via iptables-restore --noflush.
+  networking.firewall.extraCommands = ''
+    printf '%s\n' \
+      '*filter' \
+      ':grafana-lo-out - [0:0]' \
+      '-A grafana-lo-out -d ${config.services.prometheus.listenAddress} -p tcp --dport ${toString config.services.prometheus.port} -j RETURN' \
+      '-A grafana-lo-out -d 127.0.0.1 -p tcp --dport ${toString config.services.loki.configuration.server.http_listen_port} -j RETURN' \
+      '-A grafana-lo-out -p tcp -j REJECT --reject-with tcp-reset' \
+      'COMMIT' \
+      | iptables-restore --noflush
+    iptables -w -C OUTPUT -o lo -m owner --uid-owner grafana -p tcp --syn -j grafana-lo-out 2>/dev/null || \
+      iptables -w -A OUTPUT -o lo -m owner --uid-owner grafana -p tcp --syn -j grafana-lo-out
+    ip6tables -w -C OUTPUT -o lo -m owner --uid-owner grafana -p tcp --syn -j REJECT --reject-with tcp-reset 2>/dev/null || \
+      ip6tables -w -A OUTPUT -o lo -m owner --uid-owner grafana -p tcp --syn -j REJECT --reject-with tcp-reset
+  '';
+
   services.grafana = {
     enable = true;
 
@@ -181,11 +215,15 @@ in
 
       # https://grafana.com/docs/grafana/latest/setup-grafana/configure-security/configure-security-hardening
       security = {
+        disable_initial_admin_creation = true;
+        data_source_proxy_whitelist = [
+          prometheusAddress
+          lokiAddress
+        ];
         secret_key = "$__file{${config.sops.secrets.grafana_secret_key.path}}";
         cookie_secure = true;
         # we cannot use 'strict' here or github oauth cannot set the login cookie
         cookie_samesite = "lax";
-        login_cookie_name = "__Host-grafana_session";
         strict_transport_security = true;
       };
 
@@ -202,8 +240,16 @@ in
         role_attribute_path = "contains(groups[*], '@tiiuae/devenv-fi') && 'GrafanaAdmin'";
       };
 
-      # disable username/password auth
-      auth.disable_login_form = true;
+      # Use GitHub OAuth only; disable built-in password and Basic Auth login.
+      auth = {
+        disable_login = true;
+        disable_login_form = true;
+        login_cookie_name = "__Host-grafana_session";
+      };
+      "auth.basic".enabled = false;
+
+      # Prevent runtime plugin installation or management via UI/API.
+      plugins.plugin_admin_enabled = false;
     };
 
     provision.datasources.settings.datasources = [
@@ -211,14 +257,14 @@ in
         name = "prometheus";
         type = "prometheus";
         uid = "prometheus";
-        url = "http://${config.services.prometheus.listenAddress}:${toString config.services.prometheus.port}/prometheus";
+        url = "http://${prometheusAddress}/prometheus";
         isDefault = true;
       }
       {
         name = "loki";
         type = "loki";
         uid = "loki";
-        url = "http://${config.services.loki.configuration.server.http_listen_address}:${toString config.services.loki.configuration.server.http_listen_port}";
+        url = "http://${lokiAddress}";
       }
     ];
 
@@ -480,21 +526,6 @@ in
     globalConfig.scrape_interval = "15s";
     # hosts with services.monitoring.metrics.push send their metrics here
     extraFlags = [ "--web.enable-remote-write-receiver" ];
-
-    # blackbox exporter can ping arbitrary urls for us
-    exporters.blackbox = {
-      enable = true;
-      listenAddress = "127.0.0.1";
-      configFile = pkgs.writeText "probes.yml" (
-        builtins.toJSON {
-          modules.https_success = {
-            prober = "http";
-            tcp.tls = true;
-            http.headers.User-Agent = "blackbox-exporter";
-          };
-        }
-      );
-    };
 
     scrapeConfigs = [
       {
