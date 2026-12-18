@@ -140,9 +140,32 @@ def create_pipeline(
     }
   }
 
+  def eval_drvs = [:]
   stage("Eval") {
-    lock('evaluator') {
-      sh 'bash -o pipefail -c "nix flake show --all-systems | ansi2txt"'
+    if (env.PUBSUB_ENDPOINT && targets) {
+      def cli = "pubsub-cli --endpoint ${artifactSupport.shell_quote(env.PUBSUB_ENDPOINT)}"
+      def job = JsonOutput.toJson([
+        EvalJob: [Flake: [flake_ref: target_flake_ref, attrs: targets.collect { it.target }]],
+      ])
+      def job_id = artifactSupport.run_cmd("${cli} submit-jobs ${artifactSupport.shell_quote(job)}")
+      sh "${cli} wait-jobs ${job_id}"
+      def output = artifactSupport.run_cmd("${cli} tail-jobs --end --number 100000 ${job_id}")
+      echo output
+      // Failed jobs can report success: check the output
+      if (output =~ /(?m)^\s*(job failed: |failed to evaluate )/ || !(output =~ /(?m)^\s*evaluated /)) {
+        error("Evaluation failed (pubsub job ${job_id})")
+      }
+      output.readLines().each { line ->
+        line = line.trim()
+        if (line.startsWith('evaluated ') && line.endsWith('.drv')) {
+          def separator = line.lastIndexOf(': ')
+          eval_drvs[line.substring('evaluated '.length(), separator)] = line.substring(separator + 2)
+        }
+      }
+    } else {
+      lock('evaluator') {
+        sh 'bash -o pipefail -c "nix flake show --all-systems | ansi2txt"'
+      }
     }
   }
   targets.each { raw_target_config ->
@@ -272,6 +295,20 @@ def create_pipeline(
 
             build_times.ts_begin = artifactSupport.run_cmd('date +%s')
 
+            // Secure A/B needs its --override-input: evaluate locally
+            def installable = ".#${build_target_name}"
+            def eval_drv = eval_drvs[build_target_name]
+            if (eval_drv && env.PUBSUB_EVAL_STORE && !target_config.secure_ab) {
+              sh """
+                nix copy \
+                  --derivation \
+                  --no-check-sigs \
+                  --from ${artifactSupport.shell_quote(env.PUBSUB_EVAL_STORE)} \
+                  ${artifactSupport.shell_quote(eval_drv)}
+              """
+              installable = artifactSupport.shell_quote("${eval_drv}^*")
+            }
+
             def build_result = readJSON text: sh(
               script: """
                 nix build \
@@ -280,7 +317,7 @@ def create_pipeline(
                   --json \
                   --no-link \
                   ${secure_ab_override} \
-                  .#${build_target_name}
+                  ${installable}
               """,
               returnStdout: true
             ).trim()
