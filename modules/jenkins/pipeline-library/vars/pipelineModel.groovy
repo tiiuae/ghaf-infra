@@ -700,6 +700,9 @@ def normalize_build_config(
     fail("Invalid config for '${targetName}': no_image and image_path are mutually exclusive")
   }
   normalized.sysupdate = normalized.get('sysupdate', false)
+  if (normalized.get('secure_ab_initial', false) && normalized.sysupdate) {
+    fail("Invalid config for '${targetName}': secure_ab_initial and sysupdate are mutually exclusive")
+  }
   if (normalized.sysupdate && normalized.image_path) {
     fail("Invalid config for '${targetName}': sysupdate builds cannot define image_path")
   }
@@ -710,6 +713,9 @@ def normalize_build_config(
   if (normalized.get('secure_ab', false) &&
       (normalized.no_image || !signingPossible || !uefiSignRequested)) {
     fail("Secure A/B builds require an image output and UEFI/OTA signing")
+  }
+  if (normalized.get('secure_ab_initial', false) && !normalized.get('secure_ab', false)) {
+    fail("Initial secure A/B builds require secure_ab and UEFI signing")
   }
   normalized.uefi_sign_requested = uefiSignRequested
   normalized.provenance_requested = normalized.get('provenance', true)

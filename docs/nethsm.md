@@ -165,6 +165,7 @@ Jenkins controllers have the following UEFI signing tools available
 - `uefisigniso`: sign EFI binaries within ISO images
 - `uefisign-orin`: sign NVIDIA Orin build output directories, including recovery images
 - `uefi-sign-sysupdate`: Ghaf manifest-v2 A/B sysupdate signer
+- `uefi-sign-x86-ab`: Ghaf initial x86 A/B image signer, including ESP verification and public enrollment files
 - `systemd-sbsign`: systemd's built-in sbsign tool for PE binary signing
 
 Orin disk images are expected to use UKI so the signature covers the kernel,

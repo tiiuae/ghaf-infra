@@ -31,6 +31,7 @@ target.repository     | string | URI of the git repository (if exists)
 target.ref            | string | A git reference to the commit (if exists)
 target.uefi_sign_requested | boolean | Whether Jenkins was asked to UEFI-sign the build output
 target.sysupdate      | boolean | Whether Jenkins built a sysupdate bundle
+target.secure_ab_initial | boolean | Whether Jenkins built the initial x86 Secure A/B disk image
 workflow              | object | The workflow that was run
 workflow.name         | string | The full name of the Jenkins job
 workflow.repository   | string | URI of the git repository (if exists)
@@ -48,7 +49,8 @@ Example:
         "repository": "https://github.com/tiiuae/ghaf.git",
         "ref": "c35dd3a42a412e71248b8b15a3104a037a6e8ead",
         "uefi_sign_requested": false,
-        "sysupdate": false
+        "sysupdate": false,
+        "secure_ab_initial": false
     },
     "workflow": {
         "name": "ghaf-build-pipeline.groovy",

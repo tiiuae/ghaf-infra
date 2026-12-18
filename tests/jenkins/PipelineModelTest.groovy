@@ -516,7 +516,15 @@ def secureAbConfig = [target: sampleTestTarget, secure_ab: true, uefisign: true]
 def sysupdateConfig = secureAbConfig + [sysupdate: true]
 assert pipelineModel.normalize_build_config(secureAbConfig, true, 'prod', 'prod').uefi_sign_requested
 assert pipelineModel.normalize_build_config(sysupdateConfig, true, 'prod', 'prod').sysupdate
-[secureAbConfig, sysupdateConfig].each { config ->
+def initialConfig = secureAbConfig + [secure_ab_initial: true]
+assert pipelineModel.normalize_build_config(initialConfig, true, 'prod', 'prod').secure_ab_initial
+expectFailure('secure_ab_initial and sysupdate are mutually exclusive') {
+  pipelineModel.normalize_build_config(initialConfig + [sysupdate: true], true, 'prod', 'prod')
+}
+expectFailure('Initial secure A/B builds require secure_ab and UEFI signing') {
+  pipelineModel.normalize_build_config(initialConfig + [secure_ab: false], true, 'prod', 'prod')
+}
+[secureAbConfig, initialConfig, sysupdateConfig].each { config ->
   expectFailure('Secure A/B builds require an image output and UEFI/OTA signing') {
     pipelineModel.normalize_build_config(config + [uefisign: false], true, 'prod', 'prod')
   }

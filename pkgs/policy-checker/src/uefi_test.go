@@ -108,6 +108,7 @@ func TestUEFIProvenance(t *testing.T) {
 		{"release laptop", laptop, "release", "tiiuae/ghaf/", "uefisign", "disk.img.zst", "signed_disk.img.zst"},
 		{"cache-warming laptop", laptop, "release", "tiiuae/ghaf/", "", "", "disk.img.zst"},
 		{"manual Orin fork", "packages.aarch64-linux.nvidia-jetson-orin-agx-debug", "dev", "contributor/ghaf.git", "uefisign-orin", ".", "disk.img"},
+		{"initial Secure A/B", "packages.x86_64-linux.intel-laptop-debug-secure-ab", "prod", "tiiuae/ghaf/", "uefi-sign-x86-ab", ".", "ghaf-image.raw.zst"},
 		{"custom sysupdate", laptop + "-update-bundle", "prod", "tiiuae/ghaf/", "uefi-sign-sysupdate", "update.manifest", "update.manifest"},
 	} {
 		t.Run(build.name, func(t *testing.T) {
@@ -166,6 +167,9 @@ func TestUEFIProvenance(t *testing.T) {
 				"name": build.target, "ref": revision, "repository": "https://github.com/" + build.repository,
 				"uefi_sign_requested": requested, "sysupdate": sysupdate,
 			}
+			if build.signer == "uefi-sign-x86-ab" {
+				nixTarget["secure_ab_initial"] = true
+			}
 			if build.env == "dev" {
 				// Exercise an existing non-sysupdate bundle without the signed flag.
 				delete(nixTarget, "sysupdate")
@@ -221,6 +225,16 @@ func TestUEFIProvenance(t *testing.T) {
 				}
 				certDependency["digest"] = map[string]any{"sha256": certDigest}
 				attest("uefi_provenance", uefiBuild, uefiSubjects)
+				if build.signer == "uefi-sign-x86-ab" {
+					uefiBuild["externalParameters"] = map[string]any{"input": build.artifact}
+					attest("uefi_provenance", uefiBuild, uefiSubjects)
+					err := verifyBundleProvenance(dir, manifest, policy, bundleVerification{})
+					if err == nil || !strings.Contains(err.Error(), "UEFI provenance trust policy failed") {
+						t.Fatalf("expected initial image filename to be rejected, got %v", err)
+					}
+					uefiBuild["externalParameters"] = map[string]any{"input": build.signerInput}
+					attest("uefi_provenance", uefiBuild, uefiSubjects)
+				}
 				if sysupdate {
 					for _, test := range []struct {
 						field, errorText string

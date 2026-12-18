@@ -65,6 +65,7 @@ let
       uefisigniso
       uefisign-orin
       uefi-sign-sysupdate
+      uefi-sign-x86-ab
     ])
     ++ (with self.packages.${pkgs.stdenv.hostPlatform.system}; [
       select-pkcs11-node

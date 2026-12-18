@@ -28,13 +28,14 @@ main image separately.
 
 `buildDefinition.externalParameters.input` is the signer input path relative to
 the unsigned Nix output directory. It identifies the disk/installer image, or
-the sysupdate manifest for a sysupdate target. For NVIDIA Orin disk-image targets,
-it is `.` because the signer consumes the entire unsigned build output directory.
+the sysupdate manifest for a sysupdate target. For NVIDIA Orin disk images
+and initial x86 Secure A/B images (`target.secure_ab_initial`), the input is `.`
+because the signer consumes the entire unsigned build output directory.
 
 The platform records these `internalParameters`:
 
 - `signer`: the command selected by the pipeline: `uefisign`, `uefisign-orin`,
-  or `uefi-sign-sysupdate`. Older attestations may record `uefisign-simple`,
+  `uefi-sign-x86-ab`, or `uefi-sign-sysupdate`. Older attestations may record `uefisign-simple`,
   the previous Orin signer.
 - `signing_key`: the PKCS#11 URI actually selected for UEFI signing.
 
