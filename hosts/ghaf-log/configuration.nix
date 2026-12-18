@@ -157,6 +157,9 @@ in
 
       # Prevent runtime plugin installation or management via UI/API.
       plugins.plugin_admin_enabled = false;
+
+      # Disable Grafana's unauthenticated /metrics endpoint (not scraped by Prometheus).
+      metrics.enabled = false;
     };
 
     provision.datasources.settings.datasources = [
