@@ -138,11 +138,16 @@ infrastructure monitoring on `ghaf-monitoring`.
 | URL | Purpose |
 |---|---|
 | <https://ghaflogs.vedenemo.dev> | Grafana UI with GitHub login (`tiiuae` org, `devenv-fi` and `phone` teams) |
-| <https://loki.ghaflogs.vedenemo.dev> | Loki push/query API with basic authentication |
+| <https://loki.ghaflogs.vedenemo.dev> | Loki API with split basic authentication (push-only vs. read-only queries) |
 
-External log producers (e.g. Ghaf devices running Alloy or promtail) can push
-logs to the Loki endpoint. Credentials are stored in
-`hosts/ghaf-log/secrets.yaml` (`loki_basic_auth`).
+External log producers (e.g. Ghaf devices running Alloy or promtail) push logs
+to `POST /loki/api/v1/push` using `loki_basic_auth` in
+`hosts/ghaf-log/secrets.yaml`. Read-only Loki query endpoints
+(`/loki/api/v1/query*`, `/labels`, `/label/*/values`, `/series`, `/index/stats`,
+`/tail`) require the separate `loki_query_basic_auth` credential, which is
+provisioned to Finland and UAE HW testagents as `/run/secrets/loki-query-login`
+and `/run/secrets/loki-query-pass`. All other paths (`/config`, `/metrics`,
+`/ready`, etc.) return `404`.
 
 Like `ghaf-monitoring`, state is stored on a Hetzner volume under `/data/`.
 

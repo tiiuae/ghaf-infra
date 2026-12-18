@@ -1,13 +1,14 @@
 # SPDX-FileCopyrightText: 2026 TII (SSRC) and the Ghaf contributors
 # SPDX-License-Identifier: Apache-2.0
 
-# Checks node metrics, journal logs, and Grafana hardening against the real
-# ghaf-monitoring Prometheus, Loki, and Grafana settings. Uses test TLS and
+# Checks node metrics, journal logs, Grafana hardening, and ghaf-log Loki auth
+# against the real ghaf-monitoring and ghaf-log settings. Uses test TLS and
 # credentials; dashboards and alerts are not covered.
 { self }:
 let
   pkgs = self.inputs.nixpkgs.legacyPackages.x86_64-linux;
   real = self.nixosConfigurations.ghaf-monitoring.config;
+  ghafLog = self.nixosConfigurations.ghaf-log.config;
   prometheus = real.services.prometheus;
   loki = real.services.loki;
   grafana = real.services.grafana;
@@ -22,9 +23,24 @@ let
       ''
         mkdir $out
         openssl req -x509 -newkey rsa:2048 -nodes -keyout $out/key.pem -out $out/cert.pem -days 36500 \
-          -subj /CN=monitoring.vedenemo.dev -addext subjectAltName=DNS:monitoring.vedenemo.dev
+          -subj /CN=monitoring.vedenemo.dev \
+          -addext subjectAltName=DNS:monitoring.vedenemo.dev,DNS:loki.ghaflogs.vedenemo.dev
         htpasswd -nbm logger testpass > $out/htpasswd
+        htpasswd -nbm ghaf pushpass > $out/htpasswd-push
+        printf 'loki-query:%s\n' "$(printf '%s' querypass | openssl passwd -6 -stdin)" > $out/htpasswd-query
       '';
+  ghafLogLokiLocations = builtins.mapAttrs (
+    _: loc:
+    let
+      base = builtins.removeAttrs loc [ "basicAuthFile" ];
+    in
+    if loc.basicAuthFile == ghafLog.sops.secrets.loki_basic_auth.path then
+      base // { basicAuthFile = "${tls}/htpasswd-push"; }
+    else if loc.basicAuthFile == ghafLog.sops.secrets.loki_query_basic_auth.path then
+      base // { basicAuthFile = "${tls}/htpasswd-query"; }
+    else
+      base
+  ) ghafLog.services.nginx.virtualHosts."loki.ghaflogs.vedenemo.dev".locations;
 in
 pkgs.testers.runNixOSTest {
   name = "monitoring";
@@ -91,6 +107,12 @@ pkgs.testers.runNixOSTest {
               basicAuthFile = "${tls}/htpasswd";
             });
       };
+      virtualHosts."loki.ghaflogs.vedenemo.dev" = {
+        onlySSL = true;
+        sslCertificate = "${tls}/cert.pem";
+        sslCertificateKey = "${tls}/key.pem";
+        locations = ghafLogLokiLocations;
+      };
     };
     networking.firewall = {
       allowedTCPPorts = [ 443 ];
@@ -120,6 +142,7 @@ pkgs.testers.runNixOSTest {
 
   testScript = ''
     import json
+    import time
 
     def query(command):
         # Prometheus and Loki are active before their HTTP APIs answer
@@ -262,5 +285,49 @@ pkgs.testers.runNixOSTest {
                 raise AssertionError(f"unexpectedly sent packet to {host} from grafana cgroup")
     EOF"""
         )
+
+    with subtest("ghaf-log loki hardening"):
+        curl_loki = "curl -sS --cacert ${tls}/cert.pem --resolve loki.ghaflogs.vedenemo.dev:443:127.0.0.1"
+        base = "https://loki.ghaflogs.vedenemo.dev"
+
+        def code(extra_args, path):
+            return monitor.succeed(
+                f"{curl_loki} -o /dev/null -w '%{{http_code}}' {extra_args} {base}{path}"
+            ).strip()
+
+        assert code("-X POST", "/loki/api/v1/push") == "401"
+        assert code("", "/loki/api/v1/query_range?query=%7Bjob%3D%22test%22%7D") == "401"
+
+        # Push credential: POST /loki/api/v1/push only.
+        payload = json.dumps(
+            {"streams": [{"stream": {"job": "ghaf-log-test"}, "values": [[str(time.time_ns()), "GHAF-LOG-LOKI-MARKER"]]}]}
+        )
+        assert (
+            code(
+                f"-u ghaf:pushpass -X POST -H 'Content-Type: application/json' --data '{payload}'",
+                "/loki/api/v1/push",
+            )
+            == "204"
+        )
+        assert code("-u ghaf:pushpass", "/loki/api/v1/push") == "403"
+        assert code("-u ghaf:pushpass", "/loki/api/v1/query_range?query=%7Bjob%3D%22ghaf-log-test%22%7D") == "401"
+        assert code("-u ghaf:pushpass", "/loki/api/v1/label/job/values") == "401"
+
+        # Query credential: GET read endpoints only.
+        assert code("-u loki-query:querypass -X POST", "/loki/api/v1/push") == "401"
+        assert code("-u loki-query:querypass -X POST", "/loki/api/v1/query_range") == "403"
+        assert code("-u loki-query:querypass", "/loki/api/v1/label/job/values") == "200"
+        retry(
+            lambda _: query(
+                f"{curl_loki} -fsSG -u loki-query:querypass {base}/loki/api/v1/query_range "
+                """--data-urlencode 'query={job="ghaf-log-test"} |= "GHAF-LOG-LOKI-MARKER"'"""
+            ),
+            timeout_seconds=60,
+        )
+
+        # Internal/admin Loki paths return 404 even with valid credentials.
+        for blocked_path in ["/", "/config", "/metrics", "/ready", "/loki/api/v1/delete"]:
+            assert code("-u loki-query:querypass", blocked_path) == "404"
+        assert code("-u ghaf:pushpass", "/config") == "404"
   '';
 }

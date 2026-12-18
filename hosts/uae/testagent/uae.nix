@@ -18,6 +18,8 @@ let
     "wifi-password"
     "pi-login"
     "pi-pass"
+    "loki-query-login"
+    "loki-query-pass"
     "wireguard-config"
   ];
 in
