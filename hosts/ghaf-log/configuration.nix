@@ -32,6 +32,7 @@ in
     secrets = {
       # basic auth credentials generated with htpasswd
       loki_basic_auth.owner = "nginx";
+      loki_query_basic_auth.owner = "nginx";
       # github oauth app credentials
       github_client_id.owner = "grafana";
       github_client_secret.owner = "grafana";
@@ -185,10 +186,34 @@ in
         http2 = false;
         enableACME = true;
         forceSSL = true;
-        basicAuthFile = config.sops.secrets.loki_basic_auth.path;
-        locations."/" = {
-          proxyPass = "http://${config.services.loki.configuration.server.http_listen_address}:${toString config.services.loki.configuration.server.http_listen_port}";
-          proxyWebsockets = true;
+        locations = {
+          # Block Loki admin/internal endpoints (/config, /metrics, /ready, /flush, etc.).
+          "/" = {
+            return = "404";
+          };
+
+          # Push-only log ingestion for Ghaf devices using the shared push credential.
+          "= /loki/api/v1/push" = {
+            proxyPass = "http://${lokiAddress}";
+            basicAuthFile = config.sops.secrets.loki_basic_auth.path;
+            extraConfig = ''
+              limit_except POST {
+                deny all;
+              }
+            '';
+          };
+
+          # Read-only Loki query endpoints for CI testagents (logcli) using a dedicated credential.
+          "~ ^/loki/api/v1/(query|query_range|labels|label/[^/]+/values|series|index/stats|tail)$" = {
+            proxyPass = "http://${lokiAddress}";
+            proxyWebsockets = true;
+            basicAuthFile = config.sops.secrets.loki_query_basic_auth.path;
+            extraConfig = ''
+              limit_except GET {
+                deny all;
+              }
+            '';
+          };
         };
       };
     };

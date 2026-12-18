@@ -28,6 +28,8 @@ let
     "fleetdm_api_token"
     "test-server-login"
     "test-server-pass"
+    "loki-query-login"
+    "loki-query-pass"
     "wireguard-config"
   ];
 in
