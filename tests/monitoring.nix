@@ -206,6 +206,17 @@ pkgs.testers.runNixOSTest {
         ).strip()
         assert login_code in ("400", "401", "404"), f"expected login rejection, got {login_code}"
 
+        for metrics_path in ["/metrics", "/metrics/plugins/loki"]:
+            metrics_code = monitor.succeed(
+                f"{curl_https} -o /dev/null -w '%{{http_code}}' https://monitoring.vedenemo.dev{metrics_path}"
+            ).strip()
+            assert metrics_code in ("302", "401", "404"), (
+                f"expected Grafana {metrics_path} disabled, got {metrics_code}"
+            )
+        assert not ${if ghafLog.services.grafana.settings.metrics.enabled then "True" else "False"}, (
+            "expected ghaf-log Grafana metrics to be disabled"
+        )
+
         # Loopback firewall stays active throughout reload (no gap while firewall.service reloads).
         monitor.succeed("systemd-run --unit=dummy-v4 python3 -m http.server 8888 --bind 127.0.0.1")
         monitor.succeed("systemd-run --unit=dummy-v6 python3 -m http.server 8889 --bind ::1")
