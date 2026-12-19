@@ -30,6 +30,40 @@ let
     ssh-keygen -q -s $out/ca -I test -n ${builder.sshUser} -V always:forever $out/user.pub
   '';
   brokenPipeline = pkgs.writeText "broken.groovy" "pipeline { agent any\n stages { stage('a') { bogus { } } } }\n";
+  mockOauth2Proxy = pkgs.writeText "mock-oauth2-proxy.py" ''
+    import http.server
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            cookie = self.headers.get("Cookie", "")
+            if "mock_auth=admin" in cookie:
+                self.send_response(202)
+                self.send_header("X-Auth-Request-User", "bob")
+                self.send_header("X-Auth-Request-Groups", "${admin}")
+                self.send_header("X-Auth-Request-Email", "bob@example.com")
+                self.send_header("X-Auth-Request-Preferred-Username", "Bob Admin")
+                self.end_headers()
+            elif "mock_auth=user" in cookie:
+                self.send_response(202)
+                self.send_header("X-Auth-Request-User", "alice")
+                self.end_headers()
+            else:
+                self.send_response(401)
+                self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    http.server.HTTPServer(("127.0.0.1", 4180), Handler).serve_forever()
+  '';
+  caddyfile = pkgs.runCommand "test-Caddyfile" { } ''
+    sed \
+      -e 's|admin off|admin off\n  auto_https off|' \
+      -e 's|https://${real.auth.domain} {|http://controller {|' \
+      ${controller.services.caddy.configFile} > $out
+    grep -q 'auto_https off' $out
+    grep -q 'http://controller {' $out
+  '';
 in
 pkgs.testers.runNixOSTest {
   name = "jenkins-controller-${host}";
@@ -100,20 +134,12 @@ pkgs.testers.runNixOSTest {
         };
       };
 
-      # No login: the test sends the headers that oauth2-proxy would set.
+      # No login: most subtests talk directly to Jenkins on localhost:8081,
+      # while the Caddy subtest runs a mock oauth2-proxy on localhost:4180
+      # behind the real host Caddyfile (adapted for plain HTTP).
       systemd.services.oauth2-proxy.wantedBy = lib.mkForce [ ];
       networking.firewall.allowedTCPPorts = [ 80 ];
-      services.caddy.configFile = lib.mkForce (
-        pkgs.writeText "Caddyfile" ''
-          {
-            admin off
-            auto_https off
-          }
-          http://controller {
-            reverse_proxy localhost:8081
-          }
-        ''
-      );
+      services.caddy.configFile = lib.mkForce caddyfile;
 
       nix.settings.experimental-features = [
         "nix-command"
@@ -161,6 +187,73 @@ pkgs.testers.runNixOSTest {
         assert controller.succeed("curl -s -o /dev/null -w '%{http_code}' http://localhost:8081/api/json") == "403"
         controller.succeed("jenkins -f http://localhost:8081/api/json")
 
+    def caddy_code(path, extra=""):
+        return controller.succeed(
+            f"curl -s --path-as-is -o /dev/null -w '%{{http_code}}' {extra} 'http://controller{path}'"
+        ).strip()
+
+    with subtest("caddy proxy hardening"):
+        controller.wait_for_unit("caddy.service")
+        controller.succeed("systemd-run --unit=mock-oauth2-proxy ${pkgs.python3}/bin/python3 ${mockOauth2Proxy}")
+        controller.wait_for_open_port(4180)
+        controller.wait_for_open_port(80)
+
+        spoof = "-H 'X-Forwarded-User: spoofed' -H 'X-Forwarded-Groups: ${admin}' -H 'X-Forwarded-Mail: spoof@example.com' -H 'X-Forwarded-DisplayName: Spoofed'"
+
+        # Unauthenticated agent & webhook endpoints enforce methods, strip spoofed headers, and never create Jenkins users.
+        assert caddy_code("/jnlpJars/agent.jar", spoof) == "200"
+        assert caddy_code("/jnlpJars/agent.jar", f"-I {spoof}") == "200"
+        assert caddy_code("/jnlpJars/agent.jar", f"-X POST {spoof}") == "302"
+        # Jenkins WebSocketAgents#doIndex returns 400 on a non-WebSocket GET, proving it reached Jenkins.
+        assert caddy_code("/wsagents/", spoof) == "400"
+        assert caddy_code("/wsagents/", f"-X POST {spoof}") == "302"
+        assert caddy_code("/github-webhook/", spoof) == "302"
+        # Jenkins GHEventPayload rejects a POST without GitHub headers/payload with 400; disabled controllers return 302.
+        assert caddy_code("/github-webhook/", f"-X POST {spoof}") == "${
+          if real.integrations.github.enable then "400" else "302"
+        }"
+
+        # Disallowed subpaths, traversal probes, and protected routes must redirect to OAuth.
+        for blocked in [
+            "/api/json",
+            "/jnlpJars/",
+            "/jnlpJars/jenkins-cli.jar",
+            "/jnlpJars/..%2fscriptText",
+            "/wsagents/foo",
+            "/wsagents/..%2fscriptText",
+            "/github-webhook/;/api/json",
+        ]:
+            code = caddy_code(blocked, spoof)
+            assert code == "302", f"expected 302 for {blocked}, got {code}"
+
+        # When oauth2-proxy omits groups, a client-supplied admin group header must be stripped.
+        who_user = json.loads(
+            controller.succeed(
+                "curl -fsS -H 'Cookie: mock_auth=user' -H 'X-Forwarded-Groups: ${admin}' http://controller/whoAmI/api/json"
+            )
+        )
+        assert who_user["name"] == "alice", who_user
+        assert "${admin}" not in who_user["authorities"], who_user
+        code = caddy_code("/script", "-H 'Cookie: mock_auth=user' -H 'X-Forwarded-Groups: ${admin}'")
+        assert code == "403", f"expected 403 on /script when oauth2-proxy omits groups, got {code}"
+
+        # When oauth2-proxy supplies admin identity headers, Caddy propagates them and grants access.
+        who_admin = json.loads(
+            controller.succeed("curl -fsS -H 'Cookie: mock_auth=admin' http://controller/whoAmI/api/json")
+        )
+        assert who_admin["name"] == "bob", who_admin
+        assert "${admin}" in who_admin["authorities"], who_admin
+        code = caddy_code("/script", "-H 'Cookie: mock_auth=admin'")
+        assert code == "200", f"expected 200 on /script for authenticated admin, got {code}"
+
+        # ReverseProxySecurityRealm persists users when mail/displayName reach Jenkins (bob),
+        # so the directory must exist without any spoofed entry from the unauthenticated probes.
+        users = controller.succeed("ls /var/lib/jenkins/users/")
+        assert "bob_" in users, f"expected authenticated admin user in Jenkins users dir: {users}"
+        assert "spoofed" not in users, f"spoofed user created in Jenkins: {users}"
+
+        controller.succeed("systemctl stop mock-oauth2-proxy")
+
     with subtest("test agents"):
         # What a test agent does when it starts: fetch its connection secret
         nodes = json.loads(controller.succeed("jenkins -f 'http://localhost:8081/computer/api/json?tree=computer[displayName]'"))["computer"]
@@ -196,5 +289,27 @@ pkgs.testers.runNixOSTest {
           ${lib.replaceStrings [ "-" ] [ "_" ] builderHost}.succeed(f"test -e {out}")
           controller.succeed(f"{jenkins_nix} copy --from '{store}' --no-check-sigs {out}")
     ''}
+
+    with subtest("caddy log redaction"):
+        # Upstream 502 error logs must never record Jenkins agent Secret-Key or auth headers.
+        controller.succeed("systemctl stop jenkins.service")
+        secret_upper = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+        secret_lower = "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"
+        auth_secret = "Bearer super-secret-bearer-token"
+        assert (
+            caddy_code(
+                "/wsagents/",
+                f"-H 'Secret-Key: {secret_upper}' -H 'Authorization: {auth_secret}'",
+            )
+            == "502"
+        )
+        assert caddy_code("/wsagents/", f"-H 'secret-key: {secret_lower}'") == "502"
+        controller.wait_until_succeeds(
+            "test $(journalctl -u caddy.service -o cat | grep -c 'http.log.error') -ge 2"
+        )
+        caddy_logs = controller.succeed("journalctl -u caddy.service -o cat")
+        assert "/wsagents/" in caddy_logs, caddy_logs
+        for leaked in (secret_upper, secret_lower, auth_secret):
+            assert leaked not in caddy_logs, f"sensitive header value leaked in caddy logs: {leaked}"
   '';
 }
