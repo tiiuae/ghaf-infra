@@ -33,6 +33,12 @@ The `hetzner-cloud` job scrapes hosts listed in `hetznerCloudHosts` at their
 `internal_ip` on port 9100 over the Hetzner private network, without
 authentication.
 
+Alloy on those hosts sends logs to port 3100 on the private IP of
+`ghaf-monitoring`. Nginx allows only `POST /loki/api/v1/push` from the
+addresses in `hetznerCloudHosts`. Update this list when adding a sender.
+This endpoint relies on source IP filtering. The HTTP and gRPC listeners
+of Loki itself use loopback on both `ghaf-monitoring` and `ghaf-log`.
+
 The `zot` job scrapes registry metrics from `ghaf-registry` at its
 `internal_ip` on port 443, using HTTPS and basic authentication.
 

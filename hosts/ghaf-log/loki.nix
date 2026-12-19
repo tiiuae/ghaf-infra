@@ -5,7 +5,7 @@ let
   loki_data_dir = "/data/loki";
 in
 {
-  systemd.tmpfiles.rules = [ "d ${loki_data_dir} 0777 loki loki - -" ];
+  systemd.tmpfiles.rules = [ "d ${loki_data_dir} 0750 loki loki - -" ];
 
   services.loki = {
     enable = true;
@@ -15,10 +15,13 @@ in
       server = {
         http_listen_port = 3100;
         http_listen_address = "127.0.0.1";
+        grpc_listen_address = "127.0.0.1";
         log_level = "warn";
       };
 
       common = {
+        # Advertise loopback for internal gRPC callbacks, including the query frontend.
+        instance_addr = "127.0.0.1";
         path_prefix = loki_data_dir;
         storage.filesystem = {
           chunks_directory = "${loki_data_dir}/chunks";
@@ -26,7 +29,6 @@ in
         };
         replication_factor = 1;
         ring.kvstore.store = "inmemory";
-        ring.instance_addr = "127.0.0.1";
       };
 
       schema_config.configs = [

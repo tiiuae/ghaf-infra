@@ -485,10 +485,13 @@ in
       auth_enabled = false;
       server = {
         http_listen_port = 3100;
-        http_listen_address = "0.0.0.0";
+        http_listen_address = "127.0.0.1";
+        grpc_listen_address = "127.0.0.1";
       };
 
       common = {
+        # Advertise loopback for internal gRPC callbacks, including the query frontend.
+        instance_addr = "127.0.0.1";
         path_prefix = config.services.loki.dataDir;
         storage.filesystem = {
           chunks_directory = "${config.services.loki.dataDir}/chunks";
@@ -496,7 +499,6 @@ in
         };
         replication_factor = 1;
         ring.kvstore.store = "inmemory";
-        ring.instance_addr = "127.0.0.1";
       };
 
       schema_config.configs = [
@@ -689,7 +691,32 @@ in
     ];
   };
 
+  # Wait for the private address and for Loki to release its old wildcard socket.
+  systemd.services.nginx = {
+    wants = [ "network-online.target" ];
+    after = [
+      "network-online.target"
+      "loki.service"
+    ];
+  };
+
   services.nginx.virtualHosts = {
+    # Preserve the existing Alloy endpoint without exposing Loki's query API.
+    "loki-ingest" = {
+      listen = lib.singleton {
+        addr = machines.ghaf-monitoring.internal_ip;
+        port = config.services.loki.configuration.server.http_listen_port;
+      };
+      locations."= /loki/api/v1/push" = {
+        proxyPass = "http://${lokiAddress}/loki/api/v1/push";
+        extraConfig = ''
+          ${lib.concatMapAttrsStringSep "\n" (_: host: "allow ${host.internal_ip};") hetznerCloudHosts}
+          deny all;
+          limit_except POST { deny all; }
+        '';
+      };
+      locations."/".return = "404";
+    };
     "${domain}" = {
       http2 = false;
       default = true;
