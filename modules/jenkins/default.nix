@@ -139,6 +139,16 @@ let
   artifactsHandler = ''
     handle_path /artifacts* {
       root * /var/lib/jenkins/artifacts
+      # Build output shares the Jenkins origin. Sandbox every response, including
+      # directory indexes and files served under an unexpected extension.
+      header {
+        defer
+        Content-Security-Policy "sandbox; default-src 'none'"
+        X-Content-Type-Options nosniff
+        Referrer-Policy no-referrer
+      }
+      @activeReport path_regexp (?i)\.(html?|xhtml|svg|xml)$
+      header @activeReport Content-Disposition attachment
       file_server {
         browse
       }
@@ -709,19 +719,20 @@ in
           log default {
             format filter {
               fields {
-                request>headers>Secret-Key delete
-                request>headers>Authorization delete
-                request>headers>Cookie delete
-                request>headers>Proxy-Authorization delete
-                request>headers>X-Hub-Signature delete
-                request>headers>X-Hub-Signature-256 delete
-                resp_headers>Set-Cookie delete
+                # Drop entire header maps, including redirect locations, and
+                # strip OAuth codes and other query values from the logged URI.
+                request>headers delete
+                resp_headers delete
+                request>uri regexp "[?].*$" ""
               }
             }
           }
         }
 
         https://${cfg.auth.domain} {
+          # Send access events through the same filtered logger as proxy errors.
+          log
+
           # Strip Jenkins ReverseProxySecurityRealm headers before any route
           # handles the request so untrusted clients cannot spoof identity on
           # unauthenticated paths or when oauth2-proxy omits a header.
