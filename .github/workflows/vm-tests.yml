@@ -45,6 +45,7 @@ jobs:
           - jenkins-controller-release
           - dex
           - monitoring
+          - zot-registry
           - install-ghaf-lighthouse
     steps:
       - name: Harden the runner (Audit all outbound calls)
