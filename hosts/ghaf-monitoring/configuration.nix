@@ -92,7 +92,10 @@ in
       github_client_secret.owner = "grafana";
       grafana_secret_key.owner = "grafana";
 
-      slack_webhook_url.owner = "grafana";
+      slack_webhook_url = {
+        owner = "grafana";
+        restartUnits = [ "grafana.service" ];
+      };
     };
   };
 
@@ -697,13 +700,31 @@ in
         "/" = {
           proxyPass = "http://127.0.0.1:${toString config.services.grafana.settings.server.http_port}";
         };
-        "/loki" = {
-          proxyPass = "http://127.0.0.1:${toString config.services.loki.configuration.server.http_listen_port}/loki";
+        # Push-only Loki and Prometheus ingestion; block query/admin endpoints
+        # so the shared logger credential cannot read logs or metrics.
+        "= /loki/api/v1/push" = {
+          proxyPass = "http://127.0.0.1:${toString config.services.loki.configuration.server.http_listen_port}/loki/api/v1/push";
           basicAuthFile = config.sops.secrets.metrics_basic_auth.path;
+          extraConfig = ''
+            limit_except POST {
+              deny all;
+            }
+          '';
         };
-        "/prometheus/" = {
-          proxyPass = "http://127.0.0.1:${toString config.services.prometheus.port}";
+        "/loki" = {
+          return = "404";
+        };
+        "= /prometheus/api/v1/write" = {
+          proxyPass = "http://127.0.0.1:${toString config.services.prometheus.port}/prometheus/api/v1/write";
           basicAuthFile = config.sops.secrets.metrics_basic_auth.path;
+          extraConfig = ''
+            limit_except POST {
+              deny all;
+            }
+          '';
+        };
+        "/prometheus" = {
+          return = "404";
         };
       };
     };
