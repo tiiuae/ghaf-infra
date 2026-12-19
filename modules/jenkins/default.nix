@@ -706,22 +706,59 @@ in
       configFile = pkgs.writeText "Caddyfile" ''
         {
           admin off
+          log default {
+            format filter {
+              fields {
+                request>headers>Secret-Key delete
+                request>headers>Authorization delete
+                request>headers>Cookie delete
+                request>headers>Proxy-Authorization delete
+                request>headers>X-Hub-Signature delete
+                request>headers>X-Hub-Signature-256 delete
+                resp_headers>Set-Cookie delete
+              }
+            }
+          }
         }
 
         https://${cfg.auth.domain} {
+          # Strip Jenkins ReverseProxySecurityRealm headers before any route
+          # handles the request so untrusted clients cannot spoof identity on
+          # unauthenticated paths or when oauth2-proxy omits a header.
+          request_header -X-Forwarded-User
+          request_header -X-Forwarded-Groups
+          request_header -X-Forwarded-Mail
+          request_header -X-Forwarded-DisplayName
+
           handle /login {
             redir * /
           }
 
           ${lib.optionalString (!cfg.artifacts.requireAuth) artifactsHandler}
 
-          @unauthenticated {
-            path /github-webhook /github-webhook/*
-            path /jnlpJars /jnlpJars/*
-            path /wsagents /wsagents/*
+          ${lib.optionalString cfg.integrations.github.enable ''
+            @github_webhook {
+              method POST
+              path /github-webhook /github-webhook/
+            }
+            handle @github_webhook {
+              reverse_proxy localhost:8081
+            }
+          ''}
+
+          @agent_jar {
+            method GET HEAD
+            path /jnlpJars/agent.jar
+          }
+          handle @agent_jar {
+            reverse_proxy localhost:8081
           }
 
-          handle @unauthenticated {
+          @wsagents {
+            method GET
+            path /wsagents /wsagents/
+          }
+          handle @wsagents {
             reverse_proxy localhost:8081
           }
 
