@@ -16,6 +16,7 @@
     };
     dex = import ./dex.nix { inherit self; };
     monitoring = import ./monitoring.nix { inherit self; };
+    zot-registry = import ./zot-registry.nix { inherit self; };
     install-ghaf-lighthouse = import ./install.nix { inherit self; };
   };
 }

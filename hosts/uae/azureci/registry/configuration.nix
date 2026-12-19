@@ -50,6 +50,14 @@
         "sfo-.*"
       ];
     };
+    # Preserve the existing UAE fallback until the remaining namespace
+    # owners and their publishing accounts have been confirmed.
+    extraConfig.http.accessControl.repositories."**".defaultPolicy = [
+      "read"
+      "create"
+      "update"
+      "delete"
+    ];
     repositoryWriters = {
       "ghaf/**" = [ "jenkins" ];
       "robots/**" = [ "robots-jenkins" ];

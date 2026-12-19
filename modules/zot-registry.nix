@@ -94,12 +94,7 @@ let
       accessControl = {
         repositories = {
           "**" = {
-            defaultPolicy = [
-              "read"
-              "create"
-              "update"
-              "delete"
-            ];
+            defaultPolicy = [ ];
             anonymousPolicy = [ ];
           };
         }
@@ -123,13 +118,30 @@ let
         metrics.users = [ "prometheus" ];
       };
     };
-    log.level = "warn";
+    log.level = "info";
     extensions = {
       ui.enable = true;
       search.enable = true;
       metrics.enable = cfg.metrics.enable;
     };
   } cfg.extraConfig;
+  # Zot logs cookies and queries at info level. Keep only safe HTTP fields.
+  serve = pkgs.writeShellScript "zot-serve" ''
+    set -o pipefail
+    ${zot}/bin/zot serve "$1" | (
+      # On service stop, drain Zot's stdout until EOF instead of closing the pipe early.
+      trap "" TERM
+      exec ${lib.getExe pkgs.jq} --unbuffered -Rc '
+        fromjson? | objects |
+        if .component == "session" then
+          select(.path | type == "string") |
+          {time, level, clientIP, username, method, path: (.path | split("?")[0]), statusCode}
+        else
+          select(.level | IN("warn", "error", "fatal", "panic"))
+        end
+      '
+    )
+  '';
   zotConfigFile = pkgs.writeText "zot_config.json" (builtins.toJSON zotConfig);
 in
 {
@@ -245,7 +257,7 @@ in
         Type = "simple";
         User = "zot";
         Group = "zot";
-        ExecStart = "${zot}/bin/zot serve ${zotConfigFile}";
+        ExecStart = "${serve} ${zotConfigFile}";
         Restart = "always";
         RestartSec = "5s";
         UMask = "0027";
