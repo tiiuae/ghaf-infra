@@ -43,6 +43,7 @@ jobs:
           - scheduled-deployment
           - jenkins-controller-prod
           - jenkins-controller-release
+          - dex
           - monitoring
           - install-ghaf-lighthouse
     steps:
