@@ -29,6 +29,16 @@ let
         htpasswd -nbm ghaf pushpass > $out/htpasswd-push
         printf 'loki-query:%s\n' "$(printf '%s' querypass | openssl passwd -6 -stdin)" > $out/htpasswd-query
       '';
+  monitoringLocations = builtins.mapAttrs (
+    _: loc:
+    let
+      base = builtins.removeAttrs loc [ "basicAuthFile" ];
+    in
+    if loc.basicAuthFile == real.sops.secrets.metrics_basic_auth.path then
+      base // { basicAuthFile = "${tls}/htpasswd"; }
+    else
+      base
+  ) real.services.nginx.virtualHosts."monitoring.vedenemo.dev".locations;
   ghafLogLokiLocations = builtins.mapAttrs (
     _: loc:
     let
@@ -91,21 +101,7 @@ pkgs.testers.runNixOSTest {
         onlySSL = true;
         sslCertificate = "${tls}/cert.pem";
         sslCertificateKey = "${tls}/key.pem";
-        locations = {
-          "/" = {
-            inherit (real.services.nginx.virtualHosts."monitoring.vedenemo.dev".locations."/") proxyPass;
-          };
-        }
-        //
-          pkgs.lib.genAttrs
-            [
-              "/prometheus/"
-              "/loki"
-            ]
-            (path: {
-              inherit (real.services.nginx.virtualHosts."monitoring.vedenemo.dev".locations.${path}) proxyPass;
-              basicAuthFile = "${tls}/htpasswd";
-            });
+        locations = monitoringLocations;
       };
       virtualHosts."loki.ghaflogs.vedenemo.dev" = {
         onlySSL = true;
@@ -216,6 +212,30 @@ pkgs.testers.runNixOSTest {
         assert not ${if ghafLog.services.grafana.settings.metrics.enabled then "True" else "False"}, (
             "expected ghaf-log Grafana metrics to be disabled"
         )
+
+        # monitoring.vedenemo.dev /loki and /prometheus allow POST push/write only.
+        def mon_code(extra_args, path):
+            return monitor.succeed(
+                f"{curl_https} -o /dev/null -w '%{{http_code}}' {extra_args} https://monitoring.vedenemo.dev{path}"
+            ).strip()
+
+        assert mon_code("-X POST", "/loki/api/v1/push") == "401"
+        assert mon_code("-X POST", "/prometheus/api/v1/write") == "401"
+        assert mon_code("-u logger:testpass", "/loki/api/v1/push") == "403"
+        assert mon_code("-u logger:testpass", "/prometheus/api/v1/write") == "403"
+        for blocked_path in [
+            "/loki",
+            "/loki/ready",
+            "/loki/api/v1/labels",
+            "/loki/api/v1/query_range?query=%7Bjob%3D%22systemd-journal%22%7D",
+            "/prometheus",
+            "/prometheus/",
+            "/prometheus/-/ready",
+            "/prometheus/api/v1/query?query=up",
+        ]:
+            assert mon_code("-u logger:testpass", blocked_path) == "404", (
+                f"expected 404 for {blocked_path}"
+            )
 
         # Loopback firewall stays active throughout reload (no gap while firewall.service reloads).
         monitor.succeed("systemd-run --unit=dummy-v4 python3 -m http.server 8888 --bind 127.0.0.1")

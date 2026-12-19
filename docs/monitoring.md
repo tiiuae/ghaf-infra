@@ -156,9 +156,10 @@ Like `ghaf-monitoring`, state is stored on a Hetzner volume under `/data/`.
 A lot of the monitoring config depends on the host data in `hosts/machines.nix`
 to be present.
 
-To debug the prometheus jobs, visit <https://monitoring.vedenemo.dev/prometheus>
-with basic auth credentials that you can find in the `secrets.yaml` under
-`hosts/ghaf-monitoring`.
+To debug Prometheus jobs directly, port-forward the loopback listener over SSH
+(`ssh -L 9090:127.0.0.1:9090 <ghaf-monitoring>`) and open
+<http://127.0.0.1:9090/prometheus>. Public `/prometheus` access on
+`monitoring.vedenemo.dev` is restricted to `POST /prometheus/api/v1/write`.
 
 Everything in Grafana is provisioned through the Nix configuration, with JSON
 definitions under `provision/`. Only the Deployments dashboard can be saved
