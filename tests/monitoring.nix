@@ -12,6 +12,8 @@ let
   prometheus = real.services.prometheus;
   loki = real.services.loki;
   grafana = real.services.grafana;
+  ingest = real.services.nginx.virtualHosts."loki-ingest";
+  listener = builtins.head ingest.listen;
   tls =
     pkgs.runCommand "monitoring-test-tls"
       {
@@ -93,10 +95,16 @@ pkgs.testers.runNixOSTest {
       "d ${loki.dataDir} 0750 loki loki - -"
       "d ${grafana.dataDir} 0750 grafana grafana - -"
     ];
+    networking.interfaces.lo.ipv4.addresses = pkgs.lib.singleton {
+      address = listener.addr;
+      prefixLength = 32;
+    };
+
     # The agent pushes metrics and logs to this HTTPS endpoint with basic auth, as to ghaf-monitoring.
     services.nginx = {
       enable = true;
       recommendedProxySettings = true;
+      virtualHosts."loki-ingest" = { inherit (ingest) listen locations; };
       virtualHosts."monitoring.vedenemo.dev" = {
         onlySSL = true;
         sslCertificate = "${tls}/cert.pem";
@@ -118,7 +126,12 @@ pkgs.testers.runNixOSTest {
   nodes.agent =
     { nodes, ... }:
     {
-      imports = [ self.nixosModules.monitoring ];
+      # Exercise the separate device-log instance alongside the Alloy sender.
+      imports = [
+        self.nixosModules.monitoring
+        ../hosts/ghaf-log/loki.nix
+      ];
+      virtualisation.memorySize = 1536;
       networking.hostName = "agent-under-test";
       networking.extraHosts = "${nodes.monitor.networking.primaryIPAddress} monitoring.vedenemo.dev";
       security.pki.certificateFiles = [ "${tls}/cert.pem" ];
@@ -166,7 +179,7 @@ pkgs.testers.runNixOSTest {
         agent.succeed("systemd-cat -t monitoring-test echo MONITORING-JOURNAL-MARKER")
         retry(
             lambda _: query(
-                """curl -fsSG http://127.0.0.1:${toString loki.configuration.server.http_listen_port}/loki/api/v1/query_range """
+                """curl -fsSG --max-time 10 http://127.0.0.1:${toString loki.configuration.server.http_listen_port}/loki/api/v1/query_range """
                 """--data-urlencode 'query={job="systemd-journal",host="agent-under-test"} |= "MONITORING-JOURNAL-MARKER"'"""
             ),
             timeout_seconds=180,
@@ -316,6 +329,24 @@ pkgs.testers.runNixOSTest {
                 raise AssertionError(f"unexpectedly sent packet to {host} from grafana cgroup")
     EOF"""
         )
+
+    with subtest("private Loki ingestion"):
+        agent.wait_for_unit("loki.service")
+        assert agent.succeed("stat -c '%a %U %G' /data/loki").strip() == "750 loki loki"
+        for host in [monitor, agent]:
+            sockets = host.succeed("ss -Hlntp | grep loki")
+            assert {line.split()[3] for line in sockets.splitlines()} == {"127.0.0.1:3100", "127.0.0.1:9095"}, sockets
+
+        # The monitor's private address is allowlisted. Loopback is not.
+        url = "http://${listener.addr}:${toString listener.port}/loki/api/v1"
+        curl = "curl -sS -o /dev/null -w '%{http_code}'"
+        stream = {"stream": {"job": "private-test"}, "values": [[str(time.time_ns()), "private marker"]]}
+        payload = json.dumps({"streams": [stream]})
+        post = f"-H 'Content-Type: application/json' --data '{payload}'"
+        assert monitor.succeed(f"{curl} --interface ${listener.addr} {post} {url}/push") == "204"
+        assert monitor.succeed(f"{curl} --interface 127.0.0.1 {post} {url}/push") == "403"
+        assert monitor.succeed(f"{curl} {url}/push") == "403"
+        assert monitor.succeed(f"{curl} {url}/query_range") == "404"
 
     with subtest("ghaf-log loki hardening"):
         curl_loki = "curl -sS --cacert ${tls}/cert.pem --resolve loki.ghaflogs.vedenemo.dev:443:127.0.0.1"
