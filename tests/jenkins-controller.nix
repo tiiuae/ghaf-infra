@@ -49,6 +49,7 @@ let
                 self.end_headers()
             else:
                 self.send_response(401)
+                self.send_header("Set-Cookie", "session=redaction-canary-response-cookie")
                 self.end_headers()
 
         def log_message(self, *args):
@@ -205,7 +206,7 @@ pkgs.testers.runNixOSTest {
         assert caddy_code("/jnlpJars/agent.jar", f"-I {spoof}") == "200"
         assert caddy_code("/jnlpJars/agent.jar", f"-X POST {spoof}") == "302"
         # Jenkins WebSocketAgents#doIndex returns 400 on a non-WebSocket GET, proving it reached Jenkins.
-        assert caddy_code("/wsagents/", spoof) == "400"
+        assert caddy_code("/wsagents/", f"{spoof} -H 'Secret-Key: redaction-canary-agent'") == "400"
         assert caddy_code("/wsagents/", f"-X POST {spoof}") == "302"
         assert caddy_code("/github-webhook/", spoof) == "302"
         # Jenkins GHEventPayload rejects a POST without GitHub headers/payload with 400; disabled controllers return 302.
@@ -252,7 +253,17 @@ pkgs.testers.runNixOSTest {
         assert "bob_" in users, f"expected authenticated admin user in Jenkins users dir: {users}"
         assert "spoofed" not in users, f"spoofed user created in Jenkins: {users}"
 
+        assert caddy_code("/oauth2/callback?code=redaction-canary-code") == "401"
+        assert caddy_code("/api/json?token=redaction-canary-redirect") == "302"
         controller.succeed("systemctl stop mock-oauth2-proxy")
+
+    with subtest("caddy artifact responses"):
+        controller.succeed("cd /var/lib/jenkins && mkdir -p artifacts && touch artifacts/{report.html,report.SVG,report.xml,image.bin}")
+        for name in ["report.html", "report.SVG", "report.xml", "image.bin", ""]:
+            headers = controller.succeed(f"curl -fsS -D - -o /dev/null http://controller/artifacts/{name}").lower()
+            assert "content-security-policy: sandbox; default-src 'none'" in headers, headers
+            assert "x-content-type-options: nosniff" in headers and "referrer-policy: no-referrer" in headers, headers
+            assert ("content-disposition: attachment" in headers) == (name not in ["image.bin", ""]), headers
 
     with subtest("test agents"):
         # What a test agent does when it starts: fetch its connection secret
@@ -298,7 +309,7 @@ pkgs.testers.runNixOSTest {
         auth_secret = "Bearer super-secret-bearer-token"
         assert (
             caddy_code(
-                "/wsagents/",
+                "/wsagents/?token=redaction-canary-error-query",
                 f"-H 'Secret-Key: {secret_upper}' -H 'Authorization: {auth_secret}'",
             )
             == "502"
@@ -308,8 +319,21 @@ pkgs.testers.runNixOSTest {
             "test $(journalctl -u caddy.service -o cat | grep -c 'http.log.error') -ge 2"
         )
         caddy_logs = controller.succeed("journalctl -u caddy.service -o cat")
-        assert "/wsagents/" in caddy_logs, caddy_logs
-        for leaked in (secret_upper, secret_lower, auth_secret):
-            assert leaked not in caddy_logs, f"sensitive header value leaked in caddy logs: {leaked}"
+        for leaked in (secret_upper, secret_lower, auth_secret, "redaction-canary-"):
+            assert leaked not in caddy_logs, f"sensitive value leaked in caddy logs: {leaked}"
+
+        paths = set()
+        for line in caddy_logs.splitlines():
+            if not line.startswith("{"):
+                continue
+            entry = json.loads(line)
+            if not entry.get("logger", "").startswith(("http.log.access", "http.log.error")):
+                continue
+            req = entry["request"]
+            assert req["remote_ip"] and req["method"] and entry["status"], entry
+            assert "?" not in req["uri"] and "headers" not in req and "resp_headers" not in entry, entry
+            if entry["logger"].startswith("http.log.access"):
+                paths.add(req["uri"])
+        assert {"/artifacts/report.html", "/wsagents/", "/github-webhook/", "/oauth2/callback", "/api/json"} <= paths, paths
   '';
 }
