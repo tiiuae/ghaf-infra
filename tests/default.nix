@@ -14,6 +14,7 @@
       inherit self;
       host = "hetzci-release";
     };
+    dex = import ./dex.nix { inherit self; };
     monitoring = import ./monitoring.nix { inherit self; };
     install-ghaf-lighthouse = import ./install.nix { inherit self; };
   };

@@ -65,51 +65,38 @@
       }
     ];
 
-    settings = {
-      frontend.issuer = "Vedenemo Auth";
-
-      staticClients =
-        let
-          grantTypes = [
-            "authorization_code"
-            "refresh_token"
-          ];
-        in
-        [
+    settings =
+      let
+        staticClients = [
           {
             id = "zot-registry";
             name = "registry.vedenemo.dev";
             redirectURIs = [ "https://registry.vedenemo.dev/zot/auth/callback/oidc" ];
             secretEnv = "ZOT_CLIENT_SECRET";
-            inherit grantTypes;
           }
           {
             id = "hetzci-dbg";
             name = "ci-dbg.vedenemo.dev";
             redirectURIs = [ "https://ci-dbg.vedenemo.dev/oauth2/callback" ];
             secretEnv = "CI_DBG_CLIENT_SECRET";
-            inherit grantTypes;
           }
           {
             id = "hetzci-dev";
             name = "ci-dev.vedenemo.dev";
             redirectURIs = [ "https://ci-dev.vedenemo.dev/oauth2/callback" ];
             secretEnv = "CI_DEV_CLIENT_SECRET";
-            inherit grantTypes;
           }
           {
             id = "hetzci-prod";
             name = "ci-prod.vedenemo.dev";
             redirectURIs = [ "https://ci-prod.vedenemo.dev/oauth2/callback" ];
             secretEnv = "CI_PROD_CLIENT_SECRET";
-            inherit grantTypes;
           }
           {
             id = "hetzci-release";
             name = "ci-release.vedenemo.dev";
             redirectURIs = [ "https://ci-release.vedenemo.dev/oauth2/callback" ];
             secretEnv = "CI_RELEASE_CLIENT_SECRET";
-            inherit grantTypes;
           }
           {
             id = "azureci-prod";
@@ -118,21 +105,18 @@
               "https://ci-prod.uaenorth.cloudapp.azure.com/oauth2/callback"
             ];
             secretEnv = "UAE_CI_PROD_CLIENT_SECRET";
-            inherit grantTypes;
           }
           {
             id = "azureci-dev";
             name = "ci-dev.uaenorth.cloudapp.azure.com";
             redirectURIs = [ "https://ci-dev.uaenorth.cloudapp.azure.com/oauth2/callback" ];
             secretEnv = "UAE_CI_DEV_CLIENT_SECRET";
-            inherit grantTypes;
           }
           {
             id = "uae-zot-registry";
             name = "registry.uaenorth.cloudapp.azure.com";
             redirectURIs = [ "https://registry.uaenorth.cloudapp.azure.com/zot/auth/callback/oidc" ];
             secretEnv = "UAE_ZOT_CLIENT_SECRET";
-            inherit grantTypes;
           }
           {
             id = "ghaf-jenkins-controller-northeurope";
@@ -141,29 +125,38 @@
               "https://ghaf-jenkins-controller-release.northeurope.cloudapp.azure.com/oauth2/callback"
             ];
             secretEnv = "AZURE_CI_RELEASE_CLIENT_SECRET";
-            inherit grantTypes;
           }
           {
             id = "robotci";
             name = "ci-robots.uaenorth.cloudapp.azure.com";
             redirectURIs = [ "https://ci-robots.uaenorth.cloudapp.azure.com/oauth2/callback" ];
             secretEnv = "UAE_ROBOTS_CLIENT_SECRET";
-            inherit grantTypes;
           }
           {
             id = "sfoci";
             name = "ci-sfo.uaenorth.cloudapp.azure.com";
             redirectURIs = [ "https://ci-sfo.uaenorth.cloudapp.azure.com/oauth2/callback" ];
             secretEnv = "UAE_SFO_CLIENT_SECRET";
-            inherit grantTypes;
           }
         ];
-    };
+      in
+      {
+        frontend.issuer = "Vedenemo Auth";
+        oauth2.grantTypes = [
+          "authorization_code"
+          "refresh_token"
+        ];
+        inherit staticClients;
+      };
   };
 
   services.nginx.virtualHosts.${config.services.auth-server.domain} = {
     enableACME = true;
     forceSSL = true;
     default = true;
+
+    # Dex also registers device routes independently of the token grant list.
+    locations."= /device".return = "404";
+    locations."^~ /device/".return = "404";
   };
 }
