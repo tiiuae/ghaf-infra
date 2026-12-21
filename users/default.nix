@@ -18,6 +18,7 @@
     user-ctsopokis = import ./ctsopokis.nix;
     user-pavelf = import ./pavelf.nix;
     user-xzr = import ./xzr.nix;
+    user-julien = import ./julien.nix;
 
     team-devenv = import ./teams/devenv.nix;
     team-developers = import ./teams/developers.nix;
