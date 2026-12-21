@@ -31,11 +31,11 @@
         "sbsigntools": "sbsigntools"
       },
       "locked": {
-        "lastModified": 1795601394,
-        "narHash": "sha256-VKQPkN1sHYOZei9KMVEV0d8iJnYj99fGzAmzKgMbLRI=",
+        "lastModified": 1797855974,
+        "narHash": "sha256-NMM4+Dhcr5ds9Arb3ubc4CgQykAQQa3t0aDEvUGjFZ0=",
         "owner": "tiiuae",
         "repo": "ci-yubi",
-        "rev": "9ed87227dd39c4793350e502dc63184dd4b0b763",
+        "rev": "c21ed97a0b3daced4b4335f257feeff6ed607ec5",
         "type": "github"
       },
       "original": {
