@@ -151,9 +151,9 @@
   },
   {
     "name": "credentials",
-    "version": "1525.va_cb_e1fa_4cc2a_",
-    "url": "https://updates.jenkins.io/download/plugins/credentials/1525.va_cb_e1fa_4cc2a_/credentials.hpi",
-    "sha256": "0nz8mb9h38jfjcrslrwj7xsqq4y3hy87ny0rvi0cxn5rlkiz37qc"
+    "version": "1526.v40935b_b_7199d",
+    "url": "https://updates.jenkins.io/download/plugins/credentials/1526.v40935b_b_7199d/credentials.hpi",
+    "sha256": "1jjk1bkljsarw359yqn86madfwkcskm822zypz2p336m0371qbmq"
   },
   {
     "name": "credentials-binding",
@@ -199,9 +199,9 @@
   },
   {
     "name": "favorite",
-    "version": "2.281.vb_6ff730d4fb_3",
-    "url": "https://updates.jenkins.io/download/plugins/favorite/2.281.vb_6ff730d4fb_3/favorite.hpi",
-    "sha256": "1w1h7aqnv9s30vimryzkb4pfhxnxcv0b8ywd6yd7hhlb0ligs6zi"
+    "version": "2.295.v017616f2a_22f",
+    "url": "https://updates.jenkins.io/download/plugins/favorite/2.295.v017616f2a_22f/favorite.hpi",
+    "sha256": "1jj45m2ikw6bihjc2k8myg9vdp3vazxgqlai527kvrrdfqd7bkw7"
   },
   {
     "name": "font-awesome-api",
@@ -355,9 +355,9 @@
   },
   {
     "name": "jsch",
-    "version": "2.28.3-111.v10294d67b_f72",
-    "url": "https://updates.jenkins.io/download/plugins/jsch/2.28.3-111.v10294d67b_f72/jsch.hpi",
-    "sha256": "0flw4l5hnc47m1nf76m6r44v25kij42ml7dmy42x4pcym5kh8682"
+    "version": "2.28.9-115.v900409b_63eb_8",
+    "url": "https://updates.jenkins.io/download/plugins/jsch/2.28.9-115.v900409b_63eb_8/jsch.hpi",
+    "sha256": "0mkfryb1j2kh7zch6bz8b7kv0b25dx4h2v5azp0a3a5z79h2x97l"
   },
   {
     "name": "json-api",
@@ -391,9 +391,9 @@
   },
   {
     "name": "lockable-resources",
-    "version": "1633.vfa_1a_23e30db_2",
-    "url": "https://updates.jenkins.io/download/plugins/lockable-resources/1633.vfa_1a_23e30db_2/lockable-resources.hpi",
-    "sha256": "0xmn36mh41ixlvynibn4m5s6hychqjnn8sg6f26y9dgqs78pfl9m"
+    "version": "1636.vdf4b_f07cf3a_0",
+    "url": "https://updates.jenkins.io/download/plugins/lockable-resources/1636.vdf4b_f07cf3a_0/lockable-resources.hpi",
+    "sha256": "18n74h2ja0cami778gssm1ngydlc9qngpar5g9m1r53pa6i4smzk"
   },
   {
     "name": "mailer",
@@ -679,9 +679,9 @@
   },
   {
     "name": "theme-manager",
-    "version": "369.v7cc1d6d0b_601",
-    "url": "https://updates.jenkins.io/download/plugins/theme-manager/369.v7cc1d6d0b_601/theme-manager.hpi",
-    "sha256": "0hvj51afjb5phgjd78fb9ms48yg5fzwv9s4w2q9kq7rl4gj9sir5"
+    "version": "371.v8495c7d6a_944",
+    "url": "https://updates.jenkins.io/download/plugins/theme-manager/371.v8495c7d6a_944/theme-manager.hpi",
+    "sha256": "1hybzhb8w609kfa5s35f06ff8j5zqs97bfrwg151q1kmgks1hzy3"
   },
   {
     "name": "timestamper",
@@ -745,9 +745,9 @@
   },
   {
     "name": "workflow-cps",
-    "version": "4407.v05c0cb_8fb_827",
-    "url": "https://updates.jenkins.io/download/plugins/workflow-cps/4407.v05c0cb_8fb_827/workflow-cps.hpi",
-    "sha256": "1b3hfvw483p5fm7m5jm21dsgw761iclskqqjpfcxwgdnr0rfxlx2"
+    "version": "4408.vea_33348fc2a_f",
+    "url": "https://updates.jenkins.io/download/plugins/workflow-cps/4408.vea_33348fc2a_f/workflow-cps.hpi",
+    "sha256": "18qq3i8lm7vhl0sf3s4c8z0l4mc9h02i24bcjd8lkaab296hvsvw"
   },
   {
     "name": "workflow-durable-task-step",
