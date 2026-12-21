@@ -104,6 +104,7 @@ pkgs.testers.runNixOSTest {
     services.nginx = {
       enable = true;
       recommendedProxySettings = true;
+      inherit (ghafLog.services.nginx) commonHttpConfig;
       virtualHosts."loki-ingest" = { inherit (ingest) listen locations; };
       virtualHosts."monitoring.vedenemo.dev" = {
         onlySSL = true;
@@ -151,6 +152,7 @@ pkgs.testers.runNixOSTest {
 
   testScript = ''
     import json
+    import re
     import time
 
     def query(command):
@@ -358,7 +360,7 @@ pkgs.testers.runNixOSTest {
             ).strip()
 
         assert code("-X POST", "/loki/api/v1/push") == "401"
-        assert code("", "/loki/api/v1/query_range?query=%7Bjob%3D%22test%22%7D") == "401"
+        assert code("", "/loki/api/v1/query_range?query=PRIVATE-QUERY") == "401"
 
         # Push credential: POST /loki/api/v1/push only.
         payload = json.dumps(
@@ -372,7 +374,10 @@ pkgs.testers.runNixOSTest {
             == "204"
         )
         assert code("-u ghaf:pushpass", "/loki/api/v1/push") == "403"
-        assert code("-u ghaf:pushpass", "/loki/api/v1/query_range?query=%7Bjob%3D%22ghaf-log-test%22%7D") == "401"
+        assert code(
+            "-u ghaf:pushpass -e https://example.test/PRIVATE-REFERER",
+            "/loki/api/v1/query_range?query=DENIED-QUERY",
+        ) == "401"
         assert code("-u ghaf:pushpass", "/loki/api/v1/label/job/values") == "401"
 
         # Query credential: GET read endpoints only.
@@ -386,6 +391,19 @@ pkgs.testers.runNixOSTest {
             ),
             timeout_seconds=60,
         )
+
+        # Keep audit metadata without copying search terms or Referer URLs.
+        access = monitor.succeed("cat /var/log/nginx/access.log")
+        for method, status in (("GET", 200), ("GET", 401), ("POST", 403)):
+            assert re.search(rf'{method} /loki/api/v1/query_range HTTP/[0-9.]+" {status} ', access)
+        journal = monitor.succeed("journalctl --sync && journalctl -u nginx.service --no-pager -o cat")
+        # Errors outside the read endpoints must still reach the journal.
+        assert any(
+            "loki.ghaflogs.vedenemo.dev" in line and "/loki/api/v1/push " in line
+            for line in journal.splitlines()
+        )
+        for marker in ("GHAF-LOG-LOKI-MARKER", "PRIVATE-REFERER", "PRIVATE-QUERY", "DENIED-QUERY"):
+            assert marker not in access and marker not in journal
 
         # Internal/admin Loki paths return 404 even with valid credentials.
         for blocked_path in ["/", "/config", "/metrics", "/ready", "/loki/api/v1/delete"]:

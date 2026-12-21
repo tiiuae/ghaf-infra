@@ -173,6 +173,14 @@ in
   };
 
   services.nginx = {
+    # Loki queries can contain lab credentials, including in Referer URLs.
+    commonHttpConfig = ''
+      log_format path_only '$remote_addr - $remote_user [$time_local] '
+                           '"$request_method $uri $server_protocol" $status $body_bytes_sent '
+                           '"-" "$http_user_agent"';
+      access_log /var/log/nginx/access.log path_only;
+    '';
+
     virtualHosts = {
       "${config.services.grafana.settings.server.domain}" = {
         http2 = false;
@@ -212,6 +220,8 @@ in
             proxyWebsockets = true;
             basicAuthFile = config.sops.secrets.loki_query_basic_auth.path;
             extraConfig = ''
+              # Even critical errors can include the full query. Keep only the sanitized access log.
+              error_log /dev/null;
               limit_except GET {
                 deny all;
               }
