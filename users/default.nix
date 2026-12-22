@@ -12,7 +12,6 @@
     user-bmg = import ./bmg.nix;
     user-fayad = import ./fayad.nix;
     user-github = import ./github.nix;
-    user-alextserepov = import ./alextserepov.nix;
     user-milval = import ./milval.nix;
     user-vadikas = import ./vadikas.nix;
     user-ctsopokis = import ./ctsopokis.nix;
