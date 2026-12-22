@@ -35,6 +35,7 @@ let
   aarch64-nodes = mkNodesFor "aarch64-linux";
 
   nodes = x86-nodes // aarch64-nodes;
+  installNodes = lib.filterAttrs (name: _: hostInventory.${name}.machine.install or true) nodes;
 in
 {
   flake = {
@@ -50,7 +51,7 @@ in
     installationTargets = lib.attrsets.mapAttrs (name: node: {
       inherit (node) hostname config;
       publicKey = hostInventory.${name}.machine.publicKey or null;
-    }) nodes;
+    }) installNodes;
 
     installationTargetSecrets = lib.attrsets.mapAttrs (
       _: node:
@@ -61,6 +62,6 @@ in
         cnf.sops.defaultSopsFile
       else
         null
-    ) nodes;
+    ) installNodes;
   };
 }
