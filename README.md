@@ -103,6 +103,7 @@ ghaf-infra
 - [CI map](https://tiiuae.github.io/ghaf-infra/): interactive overview of the CI hosts, environments and services
 - [Architecture overview](./docs/architecture.md): how all the pieces fit together
 - [Adding a new host](./docs/adding-a-host.md): host configuration and first install
+- [Flashing the Raspberry Pi CM4](./docs/flashing-cm4.md) to provision the power measurement host
 - [Deployment tasks](./docs/tasks.md): install, reboot, and other operational tasks
 - [Deploying with deploy-rs](./docs/deploy-rs.md): how to deploy configuration changes
 - [Baseline reset](./docs/baseline-reset.md): disposable CI host storage and update procedure

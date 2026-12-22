@@ -45,6 +45,26 @@ and `hosts/uae/testagent/uae.nix`):
   testing can register with the `ghaf-fleetdm` server. Fleet manages the
   Ghaf end-devices, not the test agents themselves.
 
+## Recording power from a test
+
+Sign in to the power measurement Pi as `power-meter` using the test agent's
+existing SSH identity at `/run/secrets/ssh_host_ed25519_key`. The Pi authorizes
+the dev, prod, and release test agents. The account can access I²C and write to
+`/var/lib/measure-power/`.
+
+Run these commands on the Pi over SSH as `power-meter`. Use a unique CSV name
+for each test run. The recording continues after SSH disconnects.
+
+```sh
+measure-power start --duration 180 --output build-12345.csv
+measure-power status
+measure-power stop
+```
+
+After the test, retrieve `/var/lib/measure-power/build-12345.csv` using SFTP
+with the same account. The recording stops automatically when the requested
+duration expires.
+
 ## Connecting agent to a controller
 
 To connect given testagent to a Jenkins controller, you must first SSH into the testagent.

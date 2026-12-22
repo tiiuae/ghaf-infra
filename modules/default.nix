@@ -6,6 +6,7 @@
     common = ./common;
     nix-settings = ./nix-settings;
     auth-server = ./auth-server;
+    raspberry-pi-cm4 = ./environment/raspberry-pi-cm4.nix;
     azure = ./environment/azure.nix;
     hetzner-cloud = ./environment/hetzner-cloud.nix;
     hetzner-robot = ./environment/hetzner-robot.nix;
