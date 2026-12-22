@@ -55,42 +55,49 @@ creation_rules:
       - *testagent-prod
       - *jrautiola
       - *hrosten
+      - *cazfi
   - path_regex: hosts/testagent/dev/secrets.yaml$
     key_groups:
     - age:
       - *testagent-dev
       - *jrautiola
       - *hrosten
+      - *cazfi
   - path_regex: hosts/testagent/dbg/secrets.yaml$
     key_groups:
     - age:
       - *testagent-dbg
       - *jrautiola
       - *hrosten
+      - *cazfi
   - path_regex: hosts/testagent/prod2/secrets.yaml$
     key_groups:
     - age:
       - *testagent2-prod
       - *jrautiola
       - *hrosten
+      - *cazfi
   - path_regex: hosts/testagent/prod3/secrets.yaml$
     key_groups:
     - age:
       - *testagent3-prod
       - *jrautiola
       - *hrosten
+      - *cazfi
   - path_regex: hosts/testagent/release/secrets.yaml$
     key_groups:
     - age:
       - *testagent-release
       - *jrautiola
       - *hrosten
+      - *cazfi
   - path_regex: hosts/builders/hetzarm/secrets.yaml$
     key_groups:
     - age:
       - *hetzarm
       - *jrautiola
       - *hrosten
+      - *cazfi
       - *fayad
       - *lasse
       - *kiran
@@ -120,6 +127,7 @@ creation_rules:
       - *hetz86-1
       - *jrautiola
       - *hrosten
+      - *cazfi
       - *fayad
       - *lasse
       - *kiran
@@ -129,6 +137,7 @@ creation_rules:
       - *hetz86-builder
       - *jrautiola
       - *hrosten
+      - *cazfi
       - *fayad
       - *lasse
       - *kiran
@@ -175,6 +184,7 @@ creation_rules:
       - *ghaf-auth
       - *jrautiola
       - *hrosten
+      - *cazfi
       - *fayad
       - *lasse
       - *kiran
@@ -184,6 +194,7 @@ creation_rules:
       - *ghaf-lighthouse
       - *jrautiola
       - *hrosten
+      - *cazfi
       - *fayad
   - path_regex: hosts/ghaf-fleetdm/secrets.yaml$
     key_groups:
@@ -191,6 +202,7 @@ creation_rules:
       - *ghaf-fleetdm
       - *jrautiola
       - *hrosten
+      - *cazfi
       - *fayad
       - *lasse
       - *kiran
@@ -218,6 +230,7 @@ creation_rules:
     - age:
       - *hetzci-prod
       - *hrosten
+      - *cazfi
       - *jrautiola
       - *pavelf
   - path_regex: hosts/hetzci/dbg/secrets.yaml$
@@ -236,6 +249,7 @@ creation_rules:
     - age:
       - *hetzci-dev
       - *hrosten
+      - *cazfi
       - *jrautiola
       - *pavelf
   - path_regex: hosts/hetzci/vm/secrets.yaml$
@@ -262,6 +276,7 @@ creation_rules:
       - *jrautiola
       - *fayad
       - *hrosten
+      - *cazfi
       - *kiran
       - *lasse
   - path_regex: hosts/nethsm-gateway/prod/secrets.yaml$
@@ -343,6 +358,7 @@ creation_rules:
       - *fayad
       - *jrautiola
       - *hrosten
+      - *cazfi
       - *lasse
       - *kiran
       - *uae-azureci-prod
@@ -352,6 +368,7 @@ creation_rules:
       - *fayad
       - *jrautiola
       - *hrosten
+      - *cazfi
       - *lasse
       - *kiran
       - *uae-azureci-az86-1
@@ -361,6 +378,7 @@ creation_rules:
       - *fayad
       - *jrautiola
       - *hrosten
+      - *cazfi
       - *lasse
       - *kiran
       - *uae-testagent-prod
@@ -372,6 +390,7 @@ creation_rules:
       - *jrautiola
       - *fayad
       - *hrosten
+      - *cazfi
       - *lasse
       - *kiran
   - path_regex: hosts/uae/azureci/builders/hetzarm-1/secrets.yaml$
@@ -381,6 +400,7 @@ creation_rules:
       - *jrautiola
       - *fayad
       - *hrosten
+      - *cazfi
       - *lasse
       - *kiran
   - path_regex: hosts/uae/testagent/prod2/secrets.yaml$
@@ -390,6 +410,7 @@ creation_rules:
       - *jrautiola
       - *fayad
       - *hrosten
+      - *cazfi
       - *lasse
       - *kiran
   - path_regex: hosts/uae/azureci/registry/secrets.yaml$
@@ -399,5 +420,6 @@ creation_rules:
       - *jrautiola
       - *fayad
       - *hrosten
+      - *cazfi
       - *lasse
       - *kiran
