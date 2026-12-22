@@ -145,6 +145,7 @@ def create_pipeline(
       sh 'bash -o pipefail -c "nix flake show --all-systems | ansi2txt"'
     }
   }
+  def secure_ab_gateway = null
   targets.each { raw_target_config ->
     def target_config = pipeline_model_call {
       pipelineModel.normalize_build_config(
@@ -158,6 +159,7 @@ def create_pipeline(
     def build_shortname = target_config.shortname
     def is_orin_target = build_target_name.contains('nvidia-jetson-orin')
     def is_sysupdate_target = target_config.sysupdate
+    def is_secure_ab_initial_target = target_config.get('secure_ab_initial', false)
     def normalized_test_runs = target_config.test_runs
     if (target_config.uefi_sign_requested &&
         (target_config.no_image || !signing_possible || !target_config.provenance_requested)) {
@@ -166,6 +168,12 @@ def create_pipeline(
     if ((!registry_publish_enabled || !target_config.publish_oci) && normalized_test_runs.any { it.initial_status != 'SKIPPED' }) {
       error('Hardware tests require services.ghaf-jenkins.registry.enable and publish_oci')
     }
+    if (target_config.secure_ab && secure_ab_gateway == null) {
+      lock('signing') {
+        secure_ab_gateway = readJSON(text: artifactSupport.run_cmd('select-pkcs11-node secure-ab'), returnPojo: true)
+      }
+    }
+    def secure_ab_signing = target_config.secure_ab ? secure_ab_gateway : null
     def output = "${artifacts_local_dir}/${build_target_name}"
 
     def manifest = [
@@ -218,13 +226,9 @@ def create_pipeline(
     pipeline[build_target_name] = {
       artifactSupport.with_controller_workspace(ghaf_checkout) {
         def secure_ab_config_dir = "${artifacts_local_dir}/secure-ab-build-config/${build_target_name}"
-        def secure_ab_signing = null
         def secure_ab_override = ''
         if (target_config.secure_ab) {
           stage("Secure A/B config ${build_shortname}") {
-            lock('signing') {
-              secure_ab_signing = readJSON(text: artifactSupport.run_cmd('select-pkcs11-node secure-ab'), returnPojo: true)
-            }
             def certificates = secure_ab_signing.certificates
             sh """
               config_dir=${artifactSupport.shell_quote(secure_ab_config_dir)}
@@ -243,13 +247,18 @@ def create_pipeline(
               test "\$(wc -c < "\$tmpdir/update.der")" -eq 44
               tail -c 32 "\$tmpdir/update.der" > "\$config_dir/update.pub"
             """
-            certificates.uefi.db = "${secure_ab_config_dir}/db.crt"
+            if (is_secure_ab_initial_target) {
+              sh """
+                auth_dir=\$(dirname ${artifactSupport.shell_quote(certificates.uefi.pk)})/auth
+                cp "\$auth_dir/PK.auth" "\$auth_dir/KEK.auth" "\$auth_dir/db.auth" ${artifactSupport.shell_quote(secure_ab_config_dir)}/
+              """
+            }
             writeFile(
               file: "${secure_ab_config_dir}/config.json",
               text: JsonOutput.prettyPrint(JsonOutput.toJson([
                 schema_version: 1,
                 trust: 'external',
-                generation: 1,
+                generation: is_sysupdate_target ? 2 : 1,
                 inject_boot_health_failure: false,
               ]))
             )
@@ -333,7 +342,8 @@ def create_pipeline(
                   "repository": ${JsonOutput.toJson(target_repo)},
                   "ref": "${target_commit}",
                   "uefi_sign_requested": ${target_config.uefi_sign_requested},
-                  "sysupdate": ${is_sysupdate_target}
+                  "sysupdate": ${is_sysupdate_target},
+                  "secure_ab_initial": ${is_secure_ab_initial_target}
                 },
                 "workflow": {
                   "name": "${host_name}",
@@ -421,16 +431,17 @@ def create_pipeline(
           // Orin signing also needs the partition metadata and recovery files.
           def signer_input = is_sysupdate_target ? artifactSupport.run_cmd(
             "find -L '${unsigned_dir}' -maxdepth 1 -name '*.manifest' -printf '%P' -quit"
-          ) : (is_orin_target ? '.' : find_main_image(unsigned_dir, input_hint))
+          ) : ((is_orin_target || is_secure_ab_initial_target) ? '.' : find_main_image(unsigned_dir, input_hint))
           if (!signer_input) {
             error("OTA manifest missing from '${unsigned_dir}'")
           }
           uefi_signing = [
-            signer: is_sysupdate_target ? 'uefi-sign-sysupdate' :
+            signer: is_secure_ab_initial_target ? 'uefi-sign-x86-ab' : is_sysupdate_target ? 'uefi-sign-sysupdate' :
               (is_orin_target ? 'uefisign-orin' : 'uefisign'),
             input: signer_input,
           ]
           uefi_signing.signer_path = artifactSupport.run_cmd("readlink -f \"\$(command -v ${uefi_signing.signer})\"")
+          def signer_output_dir = is_secure_ab_initial_target ? "${tmpdir}/signed-output" : tmpdir
 
           try {
             sh """
@@ -440,31 +451,41 @@ def create_pipeline(
 
             withRedundancyRouter('uefi', secure_ab_signing) { ctx ->
               uefi_signing.started_on = artifactSupport.run_cmd('date -u +%Y-%m-%dT%H:%M:%SZ')
-              uefi_signing.certificate = ctx.certificates.uefi.db
-              sh """
-                ${artifactSupport.shell_quote(uefi_signing.signer_path)} ${artifactSupport.shell_quote(uefi_signing.certificate)} \
-                  "${ctx.uri}" \
-                  ${artifactSupport.shell_quote("${unsigned_dir}/${signer_input}")} \
-                  '${tmpdir}'
-              """
-              sh "oci-publish validate-output --target-dir '${tmpdir}' '${tmpdir}'"
+              uefi_signing.certificate = target_config.secure_ab ? "${secure_ab_config_dir}/db.crt" : ctx.certificates.uefi.db
+              if (is_secure_ab_initial_target) {
+                sh """
+                  ${artifactSupport.shell_quote(uefi_signing.signer_path)} \\
+                    --key-dir ${artifactSupport.shell_quote(secure_ab_config_dir)} \\
+                    --private-key ${artifactSupport.shell_quote(ctx.uri)} \\
+                    --input ${artifactSupport.shell_quote(unsigned_dir)} \\
+                    --output ${artifactSupport.shell_quote(signer_output_dir)}
+                """
+              } else {
+                sh """
+                  ${artifactSupport.shell_quote(uefi_signing.signer_path)} ${artifactSupport.shell_quote(uefi_signing.certificate)} \
+                    "${ctx.uri}" \
+                    ${artifactSupport.shell_quote("${unsigned_dir}/${signer_input}")} \
+                    '${tmpdir}'
+                """
+              }
+              sh "oci-publish validate-output --target-dir '${tmpdir}' ${artifactSupport.shell_quote(signer_output_dir)}"
               uefi_signing.finished_on = artifactSupport.run_cmd('date -u +%Y-%m-%dT%H:%M:%SZ')
               uefi_signing.signing_key = ctx.uri
             }
             if (target_config.provenance_requested) {
               def signer_outputs = sh(
-                script: "bash -o pipefail -c ${artifactSupport.shell_quote("find -L '${tmpdir}' -type f -printf '%P\\0' | sort -z")}",
+                script: "bash -o pipefail -c ${artifactSupport.shell_quote("find -L '${signer_output_dir}' -type f -printf '%P\\0' | sort -z")}",
                 returnStdout: true
               )
               uefi_signing.subjects = signer_outputs.split('\u0000').findAll { it }.collect { path ->
-                [name: path, digest: [sha256: artifactSupport.sha256("${tmpdir}/${path}")]]
+                [name: path, digest: [sha256: artifactSupport.sha256("${signer_output_dir}/${path}")]]
               }
             }
 
             // uefisign-orin leaves the directory at 0700; let Caddy read it through the jenkins group.
             sh """
-              chmod g+rx '${tmpdir}'
-              mv '${tmpdir}' '${output}/output'
+              chmod g+rx '${signer_output_dir}'
+              mv '${signer_output_dir}' '${output}/output'
             """
             if (is_sysupdate_target) {
               manifest.sysupdate = [path: "output/${artifactSupport.path_basename(signer_input)}"]

@@ -58,6 +58,9 @@ uefi_criteria:
       ((has(nix_target.sysupdate) && nix_target.sysupdate)
         ? predicate.buildDefinition.internalParameters.signer == 'uefi-sign-sysupdate' &&
           predicate.buildDefinition.externalParameters.input.endsWith('.manifest')
+        : (has(nix_target.secure_ab_initial) && nix_target.secure_ab_initial)
+          ? predicate.buildDefinition.internalParameters.signer == 'uefi-sign-x86-ab' &&
+            predicate.buildDefinition.externalParameters.input == '.'
         : nix_target.name.contains('nvidia-jetson-orin')
           ? predicate.buildDefinition.internalParameters.signer == 'uefisign-orin' &&
             predicate.buildDefinition.externalParameters.input == '.'

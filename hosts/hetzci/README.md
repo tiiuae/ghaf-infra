@@ -104,6 +104,9 @@ the same certificate set. `select-pkcs11-node secure-ab` returns the
 certificate paths and selects a gateway with both private keys. Jenkins uses
 those certificates to generate the public trust and `config.json` for each
 build, then signs through the selected gateway.
+For initial x86 A/B images, the directory containing the selected PK
+certificate must also contain `auth/PK.auth`, `auth/KEK.auth`, and `auth/db.auth`
+for UEFI enrollment.
 The existing pipelines still disable signing when `CI_ENV=vm`. Signature
 verification uses a shared toolset configured independently through
 `verificationTools`; see [consumer configuration](../../docs/jenkins-consumers.md#signature-verification).
