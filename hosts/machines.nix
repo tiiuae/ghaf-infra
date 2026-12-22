@@ -6,6 +6,15 @@
 # - machine: optional deploy/install metadata (ip, internal_ip, nebula_ip, publicKey).
 # - kind: optional; set to "vm" for outliers that should not be auto-generated via mkNixOS.
 {
+  ghaf-power-measurement = {
+    module = ./ghaf-power-measurement/configuration.nix;
+    system = "aarch64-linux";
+    machine = {
+      ip = "172.18.16.11"; # TODO: clarify and reserve
+      publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMxcTLfAzhz5a3fdLZfhAcB1VpUyjjvUPqvW6pSmLD70";
+    };
+  };
+
   hetzarm = {
     module = ./builders/hetzarm/configuration.nix;
     system = "aarch64-linux";

@@ -11,6 +11,7 @@
     { pkgs, self', ... }:
     {
       packages = {
+        measure-power = pkgs.callPackage ../pkgs/measure-power { };
         nethsm-exporter = pkgs.callPackage ../pkgs/nethsm-exporter { };
         oci-publish = pkgs.callPackage ../pkgs/oci-publish { };
         source-vsa = pkgs.callPackage ../pkgs/source-vsa { };
