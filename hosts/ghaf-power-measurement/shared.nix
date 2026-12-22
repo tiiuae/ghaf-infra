@@ -19,9 +19,6 @@ in
     team-testers
   ];
 
-  system.stateVersion = "26.11";
-  networking.hostName = "ghaf-power-measurement";
-
   services.fail2ban.enable = lib.mkForce false;
 
   environment.systemPackages = [ measure-power ];
@@ -40,6 +37,8 @@ in
       "testagent-dbg"
       "testagent-dev"
       "testagent-prod"
+      "testagent2-prod"
+      "testagent3-prod"
       "testagent-release"
     ];
   };

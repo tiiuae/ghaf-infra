@@ -4,15 +4,27 @@
 # - module: path to the host configuration module.
 # - system: nixpkgs host platform for mkNixOS and deploy-rs grouping.
 # - machine: optional deploy/install metadata (ip, internal_ip, nebula_ip, publicKey).
+#   Set machine.install to false to exclude a host from nixos-anywhere.
 # - kind: optional; set to "vm" for outliers that should not be auto-generated via mkNixOS.
 {
-  ghaf-power-measurement = {
-    module = ./ghaf-power-measurement/configuration.nix;
+  ghaf-power-measurement-1 = {
+    module = ./ghaf-power-measurement/pm1/configuration.nix;
     system = "aarch64-linux";
     machine = {
-      ip = "172.18.16.11"; # TODO: clarify and reserve
+      install = false;
+      ip = "172.18.16.11"; # TODO: clarify and reserve correct ip
       publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMxcTLfAzhz5a3fdLZfhAcB1VpUyjjvUPqvW6pSmLD70";
     };
+  };
+
+  ghaf-power-measurement-2 = {
+    module = ./ghaf-power-measurement/pm2/configuration.nix;
+    system = "aarch64-linux";
+  };
+
+  ghaf-power-measurement-3 = {
+    module = ./ghaf-power-measurement/pm3/configuration.nix;
+    system = "aarch64-linux";
   };
 
   hetzarm = {

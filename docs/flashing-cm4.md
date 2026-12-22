@@ -21,7 +21,7 @@ reinstalling.
 Build from the repository root on a Linux workstation with Nix.
 
 ```bash
-nix build .#nixosConfigurations.ghaf-power-measurement.config.system.build.sdImage
+nix build .#nixosConfigurations.ghaf-power-measurement-1.config.system.build.sdImage
 ls -lh result/sd-image/
 ```
 
@@ -80,8 +80,7 @@ zstd -dc -- "$image" | sudo dd of="$emmc" bs=4M conv=fsync status=progress
 If you see solid red LED and blinking green LED, you should be able to now SSH
 in if your user was added to the configuration.
 
-After a reflash that generates a new SSH host key, sign in with a DEVENV key
-first. Update the SSH public key in `hosts/machines.nix` and the Pi's age
-recipient in `.sops.yaml` using `ssh-to-age` on the new Ed25519 public key.
-Run `inv update-sops-files` and deploy the configuration to restore the
-measurement account's password login.
+Each Pi generates its own SSH host key on first boot. Record the unit's lab
+address and verified Ed25519 public host key in
+[the host inventory](../hosts/machines.nix) before deploying to it with
+`deploy-rs`. Update the recorded key after a reflash.
