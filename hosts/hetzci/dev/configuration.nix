@@ -32,7 +32,6 @@ in
   sops = {
     defaultSopsFile = ./secrets.yaml;
     secrets = {
-      cachix-auth-token.owner = "jenkins";
       jenkins_github_commit_status_token.owner = "jenkins";
       jenkins_github_webhook_secret.owner = "jenkins";
       oauth2_proxy_client_secret.owner = "oauth2-proxy";
@@ -57,10 +56,6 @@ in
         enable = true;
         tokenFile = config.sops.secrets.jenkins_github_commit_status_token.path;
         webhookSecretFile = config.sops.secrets.jenkins_github_webhook_secret.path;
-      };
-      cachix = {
-        enable = true;
-        tokenFile = config.sops.secrets.cachix-auth-token.path;
       };
     };
     registry.passwordFile = config.sops.secrets.oci_registry_password.path;
