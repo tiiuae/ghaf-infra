@@ -14,6 +14,9 @@
   # The SD image uses U-Boot and extlinux.
   boot.loader.systemd-boot.enable = false;
 
+  # disable bluetooth module, it doesn't work properly
+  boot.blacklistedKernelModules = [ "hci_uart" ];
+
   hardware.deviceTree = {
     name = "broadcom/bcm2711-rpi-cm4-io.dtb";
     filter = "bcm2711-rpi-cm4-io.dtb";
