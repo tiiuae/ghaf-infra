@@ -82,8 +82,7 @@ pipeline {
           script {
             def cachix_cache = env.CI_ENV == "release" ? "ghaf-release" : "ghaf-dev"
             stage("Cachix pin") {
-              withCredentials([string(credentialsId: 'cachix-auth-token', variable: 'TOKEN')]) {
-                env.CACHIX_AUTH_TOKEN="$TOKEN".trim()
+              withCredentials([string(credentialsId: 'cachix-auth-token', variable: 'CACHIX_AUTH_TOKEN')]) {
                 sh """
                   find "$ARTIFACTS_DIR" -type l -iname "otapin.*" | while read -r linkname; do
                     target="\${linkname#*otapin.}"
@@ -106,8 +105,6 @@ pipeline {
                 string(credentialsId: 'jenkins_archive_access_key', variable: 'ACCESS_KEY'),
                 string(credentialsId: 'jenkins_archive_secret_key', variable: 'SECRET_KEY')
               ]) {
-                env.ACCESS_KEY="$ACCESS_KEY".trim()
-                env.SECRET_KEY="$SECRET_KEY".trim()
                 if (!params.BUCKET) {
                   env.BUCKET=(env.CI_ENV == 'release' ? 'ghaf-artifacts' : 'ghaf-artifacts-dev')
                 } else {
