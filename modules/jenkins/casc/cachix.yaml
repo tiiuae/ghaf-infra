@@ -5,5 +5,5 @@ credentials:
           - string:
               scope: GLOBAL
               id: "cachix-auth-token"
-              secret: "${file:@secretFile@}"
+              secret: "${trim:${file:@secretFile@}}"
               description: "Cachix token used to cachix pin store paths"

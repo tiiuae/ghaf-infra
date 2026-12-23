@@ -80,6 +80,26 @@ pkgs.testers.runNixOSTest {
       ];
       virtualisation.memorySize = 4096;
       virtualisation.cores = 2;
+      # Keep the built-in executor above Jenkins' minimum free disk threshold.
+      virtualisation.diskSize = lib.mkIf release 4096;
+      # Exercise the publish job without contacting Cachix, the registry or object storage.
+      services.jenkins.packages = lib.mkIf release (
+        lib.mkBefore [
+          (pkgs.writeShellScriptBin "cachix" ''
+            test "$CACHIX_AUTH_TOKEN" = dummy-cachix || exit 1
+            echo "mock cachix $1"
+          '')
+          (pkgs.writeShellScriptBin "archive-ghaf-release" ''
+            set -e
+            test "$ACCESS_KEY" = dummy-access
+            test "$SECRET_KEY" = dummy-secret
+            test "$OCI_PASSWORD" = dummy
+            test -z "$CACHIX_AUTH_TOKEN"
+            test "$*" = "-o release-test -t ghaf-test"
+            echo "mock archive complete"
+          '')
+        ]
+      );
       services.ghaf-jenkins = {
         enable = true;
         inherit (real)
@@ -111,7 +131,7 @@ pkgs.testers.runNixOSTest {
             {
               cachix = {
                 enable = true;
-                tokenFile = secret;
+                tokenFile = "${pkgs.writeText "cachix-secret" "dummy-cachix\n"}";
               };
             }
           else
@@ -129,8 +149,8 @@ pkgs.testers.runNixOSTest {
         archive = lib.mkIf release {
           enable = true;
           s3Credentials = {
-            accessKeyFile = secret;
-            secretKeyFile = secret;
+            accessKeyFile = "${pkgs.writeText "archive-access-key" "dummy-access\n"}";
+            secretKeyFile = "${pkgs.writeText "archive-secret-key" "dummy-secret\n"}";
           };
         };
       };
@@ -285,6 +305,23 @@ pkgs.testers.runNixOSTest {
         assert lint("${brokenPipeline}") == "failure"
 
     ${lib.optionalString release ''
+      with subtest("publish credentials stay out of build records"):
+          builds = "/var/lib/jenkins/jobs/ghaf-release-publish/builds"
+          # The startup reload registers the parameters and aborts build 1.
+          controller.wait_until_succeeds(f"grep -q '<result>ABORTED</result>' {builds}/1/build.xml", timeout=90)
+          candidate = "artifacts/ghaf-release-candidate/20261124_123456789-commit_" + "a" * 40
+          controller.succeed(f"cd /var/lib/jenkins && mkdir -p {candidate} && ln -s /etc/hosts {candidate}/otapin.test")
+          controller.succeed(
+              "jenkins -f http://localhost:8081/job/ghaf-release-publish/buildWithParameters "
+              f"-d GHAF_VERSION=ghaf-test -d OCI_TAG=release-test -d ARTIFACTS_URL=http://controller/{candidate}"
+          )
+          controller.wait_until_succeeds(f"grep -q '<completed>true</completed>' {builds}/2/build.xml", timeout=90)
+          publish_log = controller.succeed(f"cat {builds}/2/log")
+          for expected in ["mock cachix push", "mock cachix pin", "mock archive complete", "Finished: SUCCESS"]:
+              assert expected in publish_log, publish_log
+          assert "dummy" not in publish_log
+          assert "dummy" not in controller.succeed(f"cat {builds}/2/build.xml")
+
       with subtest("release builder"):
           # What install-release provisions on the controller
           controller.succeed("install -d -m 0750 -o root -g jenkins $(dirname ${builder.sshKey})")
