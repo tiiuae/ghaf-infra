@@ -20,6 +20,11 @@
   ghaf-power-measurement-2 = {
     module = ./ghaf-power-measurement/pm2/configuration.nix;
     system = "aarch64-linux";
+    machine = {
+      install = false;
+      ip = "172.18.16.38";
+      publicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILQuA4OcJxFTapEq+sVAFC2a03PwBU/cd2kLfJJ524EG";
+    };
   };
 
   ghaf-power-measurement-3 = {
