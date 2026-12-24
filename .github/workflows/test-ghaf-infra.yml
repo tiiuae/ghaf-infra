@@ -69,7 +69,7 @@ jobs:
           persist-credentials: false
           allow-unsafe-pr-checkout: true
       - name: Install nix
-        uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877
+        uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c
       - name: Add builders to ssh_known_hosts
         shell: bash
         run: |

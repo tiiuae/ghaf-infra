@@ -39,14 +39,14 @@ jobs:
           persist-credentials: false
 
       - name: Install nix
-        uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877
+        uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c
 
       - name: Update robot-framework flake input
         shell: bash
         run: nix flake lock --update-input robot-framework
 
       - name: Create or update pull request
-        uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1
+        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03
         with:
           token: ${{ secrets.AUTOMATION_TOKEN }}
           base: ${{ github.event.repository.default_branch }}

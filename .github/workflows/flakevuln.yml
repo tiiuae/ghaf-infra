@@ -33,7 +33,7 @@ jobs:
       #
       # The complete reports and findings.json are in the run's artifact.
       - name: Scan ci-prod hosts
-        uses: tiiuae/flakevuln@91b778c4c9a6f993d74035f2d0402c360ee0f377
+        uses: tiiuae/flakevuln@58caca8f70eac9a8bacb9ad3256347f56d2772e5
         with:
           targets: |
             nixosConfigurations.hetzci-prod.config.system.build.toplevel
