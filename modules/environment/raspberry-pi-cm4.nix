@@ -3,12 +3,11 @@
 {
   config,
   lib,
-  modulesPath,
   ...
 }:
 {
   imports = [
-    (modulesPath + "/installer/sd-card/sd-image-aarch64.nix")
+    ./sd-image-aarch64.nix
   ];
 
   # The SD image uses U-Boot and extlinux.
