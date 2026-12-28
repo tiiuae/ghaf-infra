@@ -19,6 +19,8 @@ let
     pname = "measure-power";
     version = "0.1.0";
     format = "other";
+    # This is a standalone script, not a Python project with package metadata.
+    dontCheckPythonMetadata = true;
     src = ./src;
     dependencies = [ python3Packages.i2c-tools ];
 

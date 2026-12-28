@@ -17,6 +17,33 @@ let
     ;
   inherit (pkgs) pkcs11-provider;
 
+  # nkdfu 0.2 uses the removed Flit 3 metadata format. Keep the workaround
+  # local to pynitrokey until a fixed nkdfu package is available in nixpkgs.
+  pynitrokey = pkgs.pynitrokey.override {
+    python3 = pkgs.python3.override {
+      packageOverrides = _python-final: python-prev: {
+        nkdfu = python-prev.nkdfu.overridePythonAttrs (_: {
+          postPatch = ''
+            sed -i \
+              -e 's/^\[tool.flit.metadata\]/[project]/' \
+              -e 's/^module = /name = /' \
+              -e '/^dist-name =/d' \
+              -e '/^author =/d' \
+              -e '/^author-email =/d' \
+              -e '/License :: OSI Approved :: GNU General Public License v2 (GPLv2)/d' \
+              -e 's/^home-page = /urls.Homepage = /' \
+              -e 's/^description-file = /readme = /' \
+              -e 's/^requires = \[$/dependencies = [/' \
+              -e 's/^\[tool.flit.scripts\]/[project.scripts]/' \
+              -e '/^name = "nkdfu"/a dynamic = ["version", "description"]' \
+              pyproject.toml
+            sed -i 's/^classifiers=\[/license = "GPL-2.0-only"\nlicense-files = ["LICENSE"]\nclassifiers=[/' pyproject.toml
+          '';
+        });
+      };
+    };
+  };
+
   pkcs11Modules = {
     nethsm = "${nethsm-pkcs11}/lib/libnethsm_pkcs11.so";
     yubihsm = "${pkgs.yubihsm-shell}/lib/pkcs11/yubihsm_pkcs11.so";

@@ -32,6 +32,15 @@ let
     import inputs.nixpkgs {
       inherit system;
       config.allowUnfree = true;
+      overlays = [
+        (_final: prev: {
+          # The upstream distribution is named WALinuxAgent; nixpkgs calls it
+          # waagent, which fails Python's metadata check with newer nixpkgs.
+          waagent = prev.waagent.overridePythonAttrs (_: {
+            pname = "walinuxagent";
+          });
+        })
+      ];
     }
   ) hostsBySystem;
 

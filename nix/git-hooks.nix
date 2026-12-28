@@ -162,7 +162,15 @@
       pre-commit = {
         settings.hooks = {
           # lint commit messages
-          gitlint.enable = true;
+          gitlint = {
+            enable = true;
+            # nixpkgs builds gitlint from its gitlint-core subproject, whose
+            # metadata name is gitlint-core. Keep the hook executable name,
+            # but make the Python metadata check use the project name.
+            package = pkgs.gitlint.overridePythonAttrs (_: {
+              pname = "gitlint-core";
+            });
+          };
           # fix end-of-files
           end-of-file-fixer.enable = true;
           # trim trailing whitespaces
