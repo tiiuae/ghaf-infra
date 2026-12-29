@@ -40,7 +40,7 @@ in
     self.nixosModules.team-release-operators
   ];
 
-  system.stateVersion = "26.11";
+  system.stateVersion = "27.05";
   networking.hostName = "hetzci-release";
   nix.caches = [
     "nixos-org"
