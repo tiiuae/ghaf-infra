@@ -15,8 +15,7 @@
     recommendedProxySettings = true;
     recommendedTlsSettings = true;
 
-    resolver.addresses =
-      if config.networking.nameservers == [ ] then [ "1.1.1.1" ] else config.networking.nameservers;
+    resolver.addresses = config.networking.nameservers;
   };
 
   security.acme = {
