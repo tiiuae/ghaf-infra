@@ -13,7 +13,8 @@ extend-ignore-re = [
 extend-exclude = [
   "*.tf",
   "*.tfvars",
-  ".terraform/"
+  ".terraform/",
+  "*.sops"
 ]
 
 [default.extend-words]

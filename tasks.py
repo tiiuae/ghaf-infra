@@ -39,8 +39,8 @@ import socket
 import subprocess
 import sys
 import time
-from collections.abc import Iterable, Iterator
 from collections import OrderedDict
+from collections.abc import Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -56,7 +56,6 @@ from invoke.parser.argument import Argument
 from invoke.tasks import Task, task
 from loguru import logger
 from tabulate import tabulate
-
 
 ################################################################################
 # Configuration
@@ -121,7 +120,9 @@ class TargetHost:
     nixosconfig: str
     public_key: str | None = None
     secretspath: str | None = None
+    identitypath: str | None = None
     secrets_resolved: bool = False
+    identity_resolved: bool = False
 
 
 class Targets:
@@ -168,18 +169,27 @@ class Targets:
     def resolve_secrets(self, alias: str) -> TargetHost:
         """Populate the secret path for one target on demand."""
         target = self.get(alias)
-        if target.secrets_resolved:
-            return target
+        if not target.secrets_resolved:
+            target.secretspath = _run_json(
+                [
+                    "nix",
+                    "eval",
+                    "--json",
+                    f"{self.flake}#installationTargetSecrets.{alias}",
+                ]
+            )
+            target.secrets_resolved = True
 
-        target.secretspath = _run_json(
-            [
-                "nix",
-                "eval",
-                "--json",
-                f"{self.flake}#installationTargetSecrets.{alias}",
-            ]
-        )
-        target.secrets_resolved = True
+        if not target.identity_resolved:
+            target.identitypath = _run_json(
+                [
+                    "nix",
+                    "eval",
+                    "--json",
+                    f"{self.flake}#installationTargetIdentities.{alias}",
+                ]
+            )
+            target.identity_resolved = True
         return target
 
 
@@ -538,6 +548,33 @@ def _decrypt_host_key(
                     stdout=fh,
                 )
             pub_key.chmod(0o644)
+
+
+def _decrypt_age_identity(
+    target: TargetHost,
+    tmpdir: str,
+    identity_path: str = "/var/lib/sops-nix/key.txt",
+) -> None:
+    """Decrypt the host's age identity for installation."""
+
+    if target.identitypath is None:
+        raise ValueError(f"Missing age identity for '{target.nixosconfig}'")
+
+    destination = Path(identity_path)
+    if not destination.is_absolute() or ".." in destination.parts:
+        raise ValueError(f"Invalid age identity path: {identity_path}")
+
+    identity = Path(tmpdir).joinpath(*destination.parts[1:])
+    identity.parent.mkdir(parents=True, exist_ok=True)
+
+    def opener(path: str, flags: int) -> int:
+        return os.open(path, flags | os.O_EXCL, 0o400)
+
+    with open(identity, "w", opener=opener, encoding="utf-8") as fh:
+        _run_checked(
+            ["sops", "--decrypt", target.identitypath],
+            stdout=fh,
+        )
 
 
 def _sign_nebula_host_certificate(
@@ -1160,7 +1197,7 @@ def _pinned_release_hosts(targets: Targets) -> Iterator[dict[str, DeployHost]]:
 ################################################################################
 
 
-def _can_connect(host: str, port: int, timeout: int | float = 1) -> bool:
+def _can_connect(host: str, port: int, timeout: float = 1) -> bool:
     """Return True when a TCP connection can be established within `timeout`."""
     try:
         with socket.create_connection((host, port), timeout=timeout):
@@ -1173,7 +1210,7 @@ def _wait_for_port(
     host: str,
     port: int,
     shutdown: bool = False,
-    timeout: int | float | None = None,
+    timeout: float | None = None,
 ) -> bool:
     """Wait for `host`:`port`."""
     deadline = time.monotonic() + timeout if timeout is not None else None
@@ -1604,6 +1641,19 @@ def _run_install(
             )
             sys.exit(1)
         _decrypt_host_key(target, tmpdir, yes, ed25519_host_keys[0])
+
+        age_key_path = _run_json(
+            [
+                "nix",
+                "eval",
+                "--json",
+                f"{flake or ROOT}#nixosConfigurations.{target.nixosconfig}"
+                ".config.sops.age.keyFile",
+            ]
+        )
+        if age_key_path is not None:
+            _decrypt_age_identity(target, tmpdir, age_key_path)
+
         ssh_target = f"{host.user}@{host.host}" if host.user is not None else host.host
         command = _build_nixos_anywhere_command(
             ssh_target,

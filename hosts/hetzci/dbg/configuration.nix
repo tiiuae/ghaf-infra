@@ -28,9 +28,10 @@ in
     self.nixosModules.baseline-reset
     self.nixosModules.team-devenv
     self.nixosModules.team-testers
+    self.nixosModules.age-identity
   ];
 
-  system.stateVersion = lib.mkForce "25.11";
+  system.stateVersion = lib.mkForce "27.05";
   networking.hostName = "hetzci-dbg";
   nix.caches = [
     "nixos-org"
@@ -68,6 +69,7 @@ in
 
   sops = {
     defaultSopsFile = ./secrets.yaml;
+
     secrets = {
       vedenemo_builder_ssh_key = {
         owner = "jenkins";
