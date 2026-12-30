@@ -21,7 +21,7 @@
     team-release-operators
   ]);
 
-  system.stateVersion = "26.11";
+  system.stateVersion = "27.05";
 
   sops = {
     defaultSopsFile = ./secrets.yaml;
