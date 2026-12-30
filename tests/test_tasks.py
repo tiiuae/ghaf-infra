@@ -23,7 +23,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import tasks
 
-
 ANSI_ESCAPE_RE = re.compile(r"\x1b\[[0-9;]*m")
 
 
@@ -328,9 +327,8 @@ def test_warn_and_confirm_mirrors_thread_local_warning_to_console(
     monkeypatch.setattr("builtins.input", fake_input)
 
     log_path = tmp_path / "logs/demo.log"
-    with pytest.raises(SystemExit):
-        with tasks._thread_log_to_file(log_path):
-            tasks._warn_and_confirm("dynamic IP warning", yes=False)
+    with pytest.raises(SystemExit), tasks._thread_log_to_file(log_path):
+        tasks._warn_and_confirm("dynamic IP warning", yes=False)
 
     captured = capsys.readouterr()
     assert captured.out == "Still continue? [y/N] "
@@ -604,7 +602,7 @@ def test_deploy_release_testagent_skips_unreachable_host(
         def run(self, _command: str, *, warn: bool) -> SimpleNamespace:
             raise AssertionError("deploy should not run when the SSH probe fails")
 
-    def fake_can_connect(host: str, port: int, timeout: int | float = 1) -> bool:
+    def fake_can_connect(host: str, port: int, timeout: float = 1) -> bool:
         probes.append((host, port, timeout))
         return False
 
@@ -674,17 +672,21 @@ def test_run_install_selects_configured_ed25519_host_key_path(
         host_calls.append((alias, user, target))
         return SimpleNamespace(host="192.0.2.1", user=user or "operator")
 
-    def host_keys(command: list[str]) -> list[dict[str, str]]:
-        assert command[-1] == (
-            f"{tasks.ROOT}#nixosConfigurations.demo.config.services.openssh.hostKeys"
-        )
-        return [
-            {"path": "/etc/ssh/ssh_host_rsa_key", "type": "rsa"},
-            {
-                "path": "/var/lib/baseline-reset/ssh/ssh_host_ed25519_key",
-                "type": "ed25519",
-            },
-        ]
+    def host_keys(command: list[str]) -> list[dict[str, str]] | None:
+        prefix = f"{tasks.ROOT}#nixosConfigurations.demo.config"
+
+        if command[-1] == f"{prefix}.services.openssh.hostKeys":
+            return [
+                {
+                    "type": "ed25519",
+                    "path": "/var/lib/baseline-reset/ssh/ssh_host_ed25519_key",
+                }
+            ]
+
+        if command[-1] == f"{prefix}.sops.age.keyFile":
+            return None
+
+        raise AssertionError(f"Unexpected command: {command}")
 
     monkeypatch.setattr(
         tasks, "TARGETS", SimpleNamespace(resolve_secrets=lambda _alias: target)

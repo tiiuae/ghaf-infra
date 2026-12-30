@@ -57,6 +57,7 @@
             reuse
             sops
             ssh-to-age
+            age
             wget
             nebula
             openssl

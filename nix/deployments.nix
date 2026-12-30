@@ -36,6 +36,28 @@ let
 
   nodes = x86-nodes // aarch64-nodes;
   installNodes = lib.filterAttrs (name: _: hostInventory.${name}.machine.install or true) nodes;
+
+  installationTargetSecrets = lib.attrsets.mapAttrs (
+    _: node:
+    let
+      cnf = self.nixosConfigurations.${node.config}.config;
+    in
+    if (lib.attrsets.hasAttrByPath [ "sops" "defaultSopsFile" ] cnf) then
+      cnf.sops.defaultSopsFile
+    else
+      null
+  ) installNodes;
+
+  installationTargetIdentities = lib.mapAttrs (
+    _: secretsPath:
+    if secretsPath == null then
+      null
+    else
+      let
+        identity = dirOf secretsPath + "/identity.sops";
+      in
+      if builtins.pathExists identity then identity else null
+  ) installationTargetSecrets;
 in
 {
   flake = {
@@ -53,15 +75,6 @@ in
       publicKey = hostInventory.${name}.machine.publicKey or null;
     }) installNodes;
 
-    installationTargetSecrets = lib.attrsets.mapAttrs (
-      _: node:
-      let
-        cnf = self.nixosConfigurations.${node.config}.config;
-      in
-      if (lib.attrsets.hasAttrByPath [ "sops" "defaultSopsFile" ] cnf) then
-        cnf.sops.defaultSopsFile
-      else
-        null
-    ) installNodes;
+    inherit installationTargetSecrets installationTargetIdentities;
   };
 }
