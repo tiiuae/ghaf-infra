@@ -19,6 +19,7 @@
     openssh
     scheduled-deployment
     team-release-admins
+    age-identity
   ]);
 
   sops.defaultSopsFile = ./secrets.yaml;

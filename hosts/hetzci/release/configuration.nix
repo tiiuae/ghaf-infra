@@ -38,6 +38,7 @@ in
     ../signing.nix
     self.nixosModules.baseline-reset
     self.nixosModules.team-release-operators
+    self.nixosModules.age-identity
   ];
 
   system.stateVersion = "27.05";

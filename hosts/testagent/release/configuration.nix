@@ -9,6 +9,7 @@
   imports = [
     self.nixosModules.testagent
     self.nixosModules.team-release-operators
+    self.nixosModules.age-identity
     ../finland.nix
     ./disk-config.nix
   ];

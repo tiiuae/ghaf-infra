@@ -49,15 +49,18 @@ let
   ) installNodes;
 
   installationTargetIdentities = lib.mapAttrs (
-    _: secretsPath:
-    if secretsPath == null then
-      null
-    else
-      let
-        identity = dirOf secretsPath + "/identity.sops";
-      in
-      if builtins.pathExists identity then identity else null
-  ) installationTargetSecrets;
+    name: node:
+    let
+      secretsPath = installationTargetSecrets.${name};
+      cnf = self.nixosConfigurations.${node.config}.config;
+      identity = dirOf secretsPath + "/identity.sops";
+    in
+    {
+      identityPath = if secretsPath != null && builtins.pathExists identity then identity else null;
+
+      keyFile = cnf.sops.age.keyFile or null;
+    }
+  ) installNodes;
 in
 {
   flake = {

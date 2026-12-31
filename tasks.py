@@ -26,7 +26,7 @@
 
 """Misc dev and deployment helper tasks."""
 
-# pylint: disable=too-many-lines
+# pylint: disable=too-many-lines,too-many-instance-attributes
 
 import getpass
 import json
@@ -121,6 +121,7 @@ class TargetHost:
     public_key: str | None = None
     secretspath: str | None = None
     identitypath: str | None = None
+    age_key_path: str | None = None
     secrets_resolved: bool = False
     identity_resolved: bool = False
 
@@ -181,7 +182,7 @@ class Targets:
             target.secrets_resolved = True
 
         if not target.identity_resolved:
-            target.identitypath = _run_json(
+            identity = _run_json(
                 [
                     "nix",
                     "eval",
@@ -189,7 +190,9 @@ class Targets:
                     f"{self.flake}#installationTargetIdentities.{alias}",
                 ]
             )
-            target.identity_resolved = True
+
+            target.identitypath = identity["identityPath"]
+            target.age_key_path = identity["keyFile"]
         return target
 
 
@@ -1642,17 +1645,8 @@ def _run_install(
             sys.exit(1)
         _decrypt_host_key(target, tmpdir, yes, ed25519_host_keys[0])
 
-        age_key_path = _run_json(
-            [
-                "nix",
-                "eval",
-                "--json",
-                f"{flake or ROOT}#nixosConfigurations.{target.nixosconfig}"
-                ".config.sops.age.keyFile",
-            ]
-        )
-        if age_key_path is not None:
-            _decrypt_age_identity(target, tmpdir, age_key_path)
+        if target.age_key_path is not None:
+            _decrypt_age_identity(target, tmpdir, target.age_key_path)
 
         ssh_target = f"{host.user}@{host.host}" if host.user is not None else host.host
         command = _build_nixos_anywhere_command(
