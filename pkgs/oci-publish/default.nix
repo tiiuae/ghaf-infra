@@ -11,6 +11,8 @@ python3Packages.buildPythonApplication rec {
   pname = "oci-publish";
   version = "0.1.0";
   format = "other";
+  # This is a standalone script, not a Python project with package metadata.
+  dontCheckPythonMetadata = true;
 
   src = ./src;
 
