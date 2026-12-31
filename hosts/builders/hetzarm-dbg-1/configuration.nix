@@ -35,7 +35,7 @@
   builder = {
     enable = true;
     sshPublicKeys = [
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIM2rhqSdifRmTwyrc3rvXWyDMznrIAAkVwhEsufLYiTp"
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINYqVu/GfdkaVorpGOFMYkHaMjoLKwWkjywAI2Spt5UO"
     ];
 
     # Current host sizing: 16 vCPU, 30 GiB RAM, ~235 GiB writable root (including Nix).

@@ -51,7 +51,6 @@ in
   sops = {
     defaultSopsFile = ./secrets.yaml;
     secrets = {
-      ssh_private_key.owner = "root";
       cachix-auth-token.owner = "jenkins";
       jenkins_archive_access_key.owner = "jenkins";
       jenkins_archive_secret_key.owner = "jenkins";

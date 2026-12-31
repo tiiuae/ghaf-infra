@@ -35,7 +35,7 @@
   builder = {
     enable = true;
     sshPublicKeys = [
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIM2rhqSdifRmTwyrc3rvXWyDMznrIAAkVwhEsufLYiTp"
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINYqVu/GfdkaVorpGOFMYkHaMjoLKwWkjywAI2Spt5UO"
     ];
     crossCompilation.enable = true;
 
