@@ -19,9 +19,10 @@
     openssh
     remote-builder
     team-release-operators
+    age-identity
   ]);
 
-  system.stateVersion = "26.11";
+  system.stateVersion = "27.05";
 
   sops = {
     defaultSopsFile = ./secrets.yaml;

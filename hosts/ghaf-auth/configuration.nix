@@ -21,6 +21,7 @@
     auth-server
     scheduled-deployment
     team-release-admins
+    age-identity
   ]);
 
   sops = {

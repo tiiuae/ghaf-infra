@@ -19,6 +19,7 @@
     openssh
     remote-builder
     team-release-operators
+    age-identity
   ]);
 
   system.stateVersion = "27.05";

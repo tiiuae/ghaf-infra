@@ -38,6 +38,7 @@ in
     ../signing.nix
     self.nixosModules.baseline-reset
     self.nixosModules.team-release-operators
+    self.nixosModules.age-identity
   ];
 
   system.stateVersion = "27.05";
@@ -50,7 +51,6 @@ in
   sops = {
     defaultSopsFile = ./secrets.yaml;
     secrets = {
-      ssh_private_key.owner = "root";
       cachix-auth-token.owner = "jenkins";
       jenkins_archive_access_key.owner = "jenkins";
       jenkins_archive_secret_key.owner = "jenkins";
